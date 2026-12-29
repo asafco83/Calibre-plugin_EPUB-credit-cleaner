@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>EPUB credit cleaner</title>
+<meta name="viewport" content="width=device-width">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#191014);--ink:light-dark(#22141a,#f5ebee);--soft:light-dark(#6d5a61,#b9a4ac);--line:light-dark(#e6dade,#3d2a32);--band:#5b1226;--act:light-dark(#8e1b3b,#ff9db3);--on:light-dark(#fff,#2a0812);--good:light-dark(#17663a,#7fd6a0);--bad:light-dark(#a33a00,#ffad7a)}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
+header,main{padding-inline:max(5vw,16px)}
+header{background:var(--band);color:#fff;padding-block:28px}
+main{padding-block:24px 64px}
+header>*,main>*{max-width:1040px;margin-inline:auto}
+h1{font-size:34px;line-height:1.1;margin-block:0 6px;font-weight:650}
+h2{font-size:26px;line-height:1.2;margin-block:0 4px}
+p{margin-block:0 12px}
+header p{margin-bottom:20px}header p span{display:block;max-width:68ch}
+code{font-family:Consolas,monospace;font-size:.94em}
+#drop{border:2px dashed #ffffff80;border-radius:10px;padding:28px 20px;text-align:center}
+#drop.over{background:#ffffff22;border-color:#fff}
+#drop p{margin:0 0 14px;font-size:18px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}
+#drop .row{justify-content:center}
+button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
+button.main{background:var(--act);color:var(--on);border-color:var(--act)}
+#drop button{background:#fff;color:#5b1226;border-color:#fff}
+button:disabled{opacity:.45;cursor:default}
+:focus-visible{outline:3px solid #e58ba2;outline-offset:2px}
+label{display:flex;gap:10px;padding-block:6px;cursor:pointer;max-width:75ch}
+input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:#a3254a}
+small,.soft{color:var(--soft);font-size:14px}
+label small{display:block}
+progress{width:100%;height:10px;accent-color:#a3254a}
+#opts{margin-block:0 16px}
+#report{border-block:1px solid var(--line);padding-block:20px;margin-block:20px}
+ul{list-style:none;padding:0;margin-block:16px 0}
+li{display:grid;grid-template-columns:minmax(0,1fr) 9em;gap:2px 16px;padding-block:10px;border-bottom:1px solid var(--line)}
+li b{font-weight:600;overflow-wrap:anywhere;text-align:start}
+li i{font-style:normal;font-weight:600;text-align:end;color:var(--soft)}
+li small{grid-column:1/-1;overflow-wrap:anywhere}
+li.cleaned i{color:var(--good)}li.failed i,.warn{color:var(--bad)}
+@media(max-width:520px){li{grid-template-columns:minmax(0,1fr)}li i{text-align:start}}
+</style>
+</head>
+<body>
+<header>
+<h1>EPUB credit cleaner</h1>
+<p><span>Removes <code>intro.xhtml</code> and <code>nav.xhtml</code> from every book you add, and saves clean copies under the same filenames. The chapter menu keeps working. Your originals are never changed, and nothing leaves this computer.</span></p>
+<div id="drop">
+<p>Drop EPUB files or folders here</p>
+<div class="row"><button id="pickFiles">Choose files</button><button id="pickFolder">Choose a folder</button></div>
+<input id="files" type="file" multiple accept=".epub" hidden><input id="folder" type="file" webkitdirectory hidden>
+</div>
+</header>
+<main>
+<div id="opts">
+<label><input type="checkbox" id="onlyTagged"><span>Skip books that have no <code>intro.xhtml</code><small>Many ordinary books contain a <code>nav.xhtml</code> that is just their table of contents. Tick this to leave those alone.</small></span></label>
+<label><input type="checkbox" id="copyAll"><span>Also save the books that needed no cleaning<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
+</div>
+<div class="row"><button class="main" id="toFolder" disabled>Clean and save to a folder</button><button id="toZip" disabled>Clean and download as ZIP</button><button id="clear" disabled>Clear list</button></div>
+<p class="soft" id="hint" style="margin-top:10px"></p>
+<section id="report" hidden aria-live="polite"><h2 id="sum"></h2><p id="sub"></p><progress id="bar" max="1" value="0"></progress><button id="saveReport" hidden>Download report</button></section>
+<ul id="list"></ul>
+</main>
+<script>
+{
+/* ---------- ZIP: entries that aren't edited are copied byte for byte ---------- */
+const dec=new TextDecoder(),enc=new TextEncoder();
+const T=new Uint32Array(256).map((_,n)=>{for(let k=0;k<8;k++)n=n&1?0xedb88320^(n>>>1):n>>>1;return n});
+const crc32=(u,c=0)=>{c=~c;for(let i=0;i<u.length;i++)c=T[(c^u[i])&255]^(c>>>8);return ~c>>>0};
+const pipe=async(u,s)=>new Uint8Array(await new Response(new Blob([u]).stream().pipeThrough(s)).arrayBuffer());
+
+function readZip(buf){
+  const u=new Uint8Array(buf),v=new DataView(buf);let e=-1;
+  for(let i=u.length-22;i>=Math.max(0,u.length-65557);i--)if(v.getUint32(i,true)===0x06054b50){e=i;break}
+  if(e<0)throw Error('Not a valid EPUB (damaged or incomplete file)');
+  const n=v.getUint16(e+10,true);let p=v.getUint32(e+16,true);const out=[];
+  if(n===0xffff||p===0xffffffff)throw Error('This EPUB uses the ZIP64 format, which is not supported');
+  for(let i=0;i<n;i++){
+    if(v.getUint32(p,true)!==0x02014b50)throw Error('Damaged EPUB (unreadable file index)');
+    const nl=v.getUint16(p+28,true),xl=v.getUint16(p+30,true),cl=v.getUint16(p+32,true),off=v.getUint32(p+42,true),csize=v.getUint32(p+20,true);
+    if(v.getUint32(off,true)!==0x04034b50)throw Error('Damaged EPUB (missing content)');
+    const start=off+30+v.getUint16(off+26,true)+v.getUint16(off+28,true);
+    if(start+csize>u.length)throw Error('Damaged EPUB (cut short)');
+    const raw=u.subarray(p+46,p+46+nl);
+    out.push({name:dec.decode(raw),raw,flags:v.getUint16(p+8,true),method:v.getUint16(p+10,true),time:v.getUint32(p+12,true),crc:v.getUint32(p+16,true),size:v.getUint32(p+24,true),attr:v.getUint32(p+38,true),data:u.subarray(start,start+csize)});
+    p+=46+nl+xl+cl;
+  }
+  return out;
+}
+async function bytes(e){
+  if(e.flags&1)throw Error('This EPUB is encrypted');
+  if(e.method!==0&&e.method!==8)throw Error('Unsupported compression in '+e.name);
+  const b=e.method?await pipe(e.data,new DecompressionStream('deflate-raw')):e.data;
+  if(crc32(b)!==e.crc)throw Error('Damaged EPUB (bad data in '+e.name+')');
+  return b;
+}
+async function text(e){
+  const b=await bytes(e);
+  if(b[0]===0xff&&b[1]===0xfe)return new TextDecoder('utf-16le').decode(b);
+  if(b[0]===0xfe&&b[1]===0xff)return new TextDecoder('utf-16be').decode(b);
+  const m=/^<\?xml[^>]*encoding=["']([\w-]+)/.exec(dec.decode(b.subarray(0,200)));
+  try{return new TextDecoder(m?m[1]:'utf-8').decode(b)}catch{return dec.decode(b)}
+}
+async function setText(e,s){
+  const b=enc.encode(s.replace(/^(<\?xml[^>]*encoding=["'])[\w-]+/,'$1utf-8'));
+  e.crc=crc32(b);e.size=b.length;e.method=8;e.data=await pipe(b,new CompressionStream('deflate-raw'));
+}
+const newEntry=name=>({name,raw:enc.encode(name),flags:0x800,method:0,time:0x5c210000,crc:0,size:0,attr:0,data:new Uint8Array()});
+function writeZip(es){
+  const parts=[],cen=[];let off=0,cs=0;
+  for(const e of es){
+    const h=new DataView(new ArrayBuffer(30)),c=new DataView(new ArrayBuffer(46)),fl=e.flags&~8;
+    h.setUint32(0,0x04034b50,true);c.setUint32(0,0x02014b50,true);c.setUint16(4,20,true);
+    for(const [d,o] of [[h,4],[c,6]]){d.setUint16(o,20,true);d.setUint16(o+2,fl,true);d.setUint16(o+4,e.method,true);d.setUint32(o+6,e.time,true);d.setUint32(o+10,e.crc,true);d.setUint32(o+14,e.csize??e.data.length,true);d.setUint32(o+18,e.size,true);d.setUint16(o+22,e.raw.length,true)}
+    c.setUint32(38,e.attr,true);c.setUint32(42,off,true);
+    parts.push(h.buffer,e.raw,e.data);cen.push(c.buffer,e.raw);
+    off+=30+e.raw.length+(e.csize??e.data.length);cs+=46+e.raw.length;
+  }
+  const z=new DataView(new ArrayBuffer(22));z.setUint32(0,0x06054b50,true);z.setUint16(8,es.length,true);z.setUint16(10,es.length,true);z.setUint32(12,cs,true);z.setUint32(16,off,true);
+  return new Blob([...parts,...cen,z.buffer],{type:'application/epub+zip'});
+}
+
+/* ---------- XML and path helpers ---------- */
+const area=document.createElement('textarea');
+const parse=(s,what)=>{
+  s=s.replace(/^\uFEFF/,'').replace(/&(?!(?:amp|lt|gt|quot|apos);)[a-zA-Z]\w*;/g,m=>{area.innerHTML=m;return area.value});
+  const d=new DOMParser().parseFromString(s,'application/xml');
+  if(d.getElementsByTagName('parsererror').length)throw Error('Could not read '+what+' (invalid XML)');
+  return d;
+};
+/* Pages with sloppy markup are repaired the way a browser would. */
+const parsePage=(s,what)=>{
+  try{return parse(s,what)}catch{}
+  return parse(new XMLSerializer().serializeToString(new DOMParser().parseFromString(s.replace(/^\s*<\?xml[^>]*\?>/,''),'text/html')),what);
+};
+const serial=d=>'<?xml version="1.0" encoding="utf-8"?>\n'+new XMLSerializer().serializeToString(d).replace(/^<\?xml[^>]*\?>\s*/,'');
+const all=(n,t)=>[...n.getElementsByTagNameNS('*',t)];
+const base=p=>p.slice(p.lastIndexOf('/')+1),dir=p=>p.slice(0,p.lastIndexOf('/')+1);
+const resolve=(from,href)=>{
+  if(!href||/^[a-z][\w+.-]*:/i.test(href))return null;
+  let h=href.split('#')[0];if(!h)return from;
+  try{h=decodeURIComponent(h)}catch{}
+  const o=[];for(const s of (h[0]==='/'?h:dir(from)+h).split('/'))if(s==='..')o.pop();else if(s&&s!=='.')o.push(s);
+  return o.join('/');
+};
+const drop=n=>{const t=n.previousSibling;if(t&&t.nodeType===3&&!t.data.trim())t.remove();n.remove()};
+const words=a=>(a.getAttribute('properties')||'').split(/\s+/).filter(Boolean);
+
+/* Remove links to deleted pages from a <nav>; nested chapters move up a level. */
+function pruneNav(root,file,gone){
+  for(const a of all(root,'a')){
+    if(!gone.has(resolve(file,a.getAttribute('href'))))continue;
+    const li=a.closest('li');if(!li){a.removeAttribute('href');continue}
+    for(const ol of [...li.children].filter(c=>c.localName==='ol'))for(const k of [...ol.children])li.before(k);
+    drop(li);
+  }
+  for(const ol of all(root,'ol').reverse())if(!ol.children.length){const p=ol.parentNode;drop(ol);if(p.localName==='nav')drop(p)}
+}
+function pruneNcx(d,file,gone){
+  for(const c of all(d,'content')){
+    if(!gone.has(resolve(file,c.getAttribute('src'))))continue;
+    const pt=c.parentNode;
+    for(const k of [...pt.children].filter(k=>k.localName==='navPoint'))pt.before(k);
+    drop(pt);
+  }
+}
+
+/* ---------- Clean one book ---------- */
+const isTarget=p=>/^(nav|intro)\.xhtml$/i.test(base(p)),isIntro=p=>/^intro\.xhtml$/i.test(base(p));
+async function cleanEpub(buf,{onlyTagged=false}={}){
+  let es=readZip(buf);
+  const hit=es.filter(e=>isTarget(e.name));
+  const get=n=>es.find(e=>e.name===n);
+  const cont=get('META-INF/container.xml');if(!cont)throw Error('Not a valid EPUB (no container.xml)');
+  if(!hit.length||onlyTagged&&!hit.some(e=>isIntro(e.name)))return {changed:false,note:hit.length?'Has nav.xhtml only, skipped':'Neither file found'};
+  const ee=get('META-INF/encryption.xml');
+  if(ee){const locked=new Set(all(parse(await text(ee),'encryption.xml'),'CipherReference').map(c=>resolve('',c.getAttribute('URI'))));
+    if(es.some(e=>locked.has(e.name)&&/\.(x?html?|opf|ncx)$/i.test(e.name)))throw Error('This book is copy-protected (DRM), so it can’t be edited')}
+  const gone=new Set(hit.map(e=>e.name)),notes=[],renamed=new Map();
+  let excerpt='',long=false;
+  for(const e of hit)if(isIntro(e.name)){
+    const t=(new DOMParser().parseFromString((await text(e)).replace(/<title[\s\S]*?<\/title>/i,''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim();
+    excerpt=t.slice(0,220)+(t.length>220?'…':'');long=t.length>600;
+  }
+  const opfs=all(parse(await text(cont),'container.xml'),'rootfile').map(r=>r.getAttribute('full-path')).filter(p=>/\.opf$/i.test(p)||get(p));
+  if(!opfs.length)throw Error('Not a valid EPUB (no package file)');
+  for(const path of new Set(opfs)){
+    const oe=get(path);if(!oe)throw Error('Not a valid EPUB (package file is missing)');
+    const o=parse(await text(oe),base(path)),items=all(o,'item'),loc=i=>resolve(path,i.getAttribute('href'));
+    const ncx=items.filter(i=>i.getAttribute('media-type')==='application/x-dtbncx+xml');
+    const deadIds=new Set();
+    for(const it of items){
+      const f=loc(it);if(!gone.has(f))continue;
+      deadIds.add(it.getAttribute('id'));
+      const e=get(f),isNav=words(it).includes('nav');
+      let keep=null;
+      if(e&&(isNav||!isIntro(f)&&!ncx.length&&!items.some(i=>i!==it&&words(i).includes('nav')))){
+        /* A nav.xhtml is also the book's chapter menu. Rebuild that menu, and nothing else on the page, in a hidden file. */
+        const d=parsePage(await text(e),base(f));
+        for(const n of all(d,'nav'))if(n.isConnected)pruneNav(n,f,gone);
+        const navs=all(d,'nav').filter(n=>!n.parentNode.closest('nav')&&all(n,'li').length);
+        if(navs.some(n=>all(n,'a').length)){
+          const body=all(d,'body')[0];while(body.firstChild)body.firstChild.remove();
+          body.append(...navs);
+          let name=dir(f)+'toc.xhtml';for(let k=2;es.some(x=>x.name.toLowerCase()===name.toLowerCase());k++)name=dir(f)+'toc-'+k+'.xhtml';
+          keep=newEntry(name);await setText(keep,serial(d));
+        }
+      }
+      if(keep){
+        es.splice(es.indexOf(e),0,keep);renamed.set(f,keep.name);
+        const old=it.getAttribute('href');it.setAttribute('href',old.slice(0,old.lastIndexOf('/')+1)+base(keep.name));
+        if(!isNav)it.setAttribute('properties',[...words(it),'nav'].join(' '));
+      }else drop(it);
+    }
+    for(const r of all(o,'itemref'))if(deadIds.has(r.getAttribute('idref')))drop(r);
+    if(!all(o,'itemref').length)throw Error('Removing these pages would leave the book empty');
+    for(const r of all(o,'reference'))if(gone.has(resolve(path,r.getAttribute('href'))))drop(r);
+    for(const g of all(o,'guide'))if(!g.children.length)drop(g);
+    const ids=new Set([...o.querySelectorAll('[id]')].map(n=>n.id||n.getAttribute('id')));
+    for(const m of all(o,'meta')){const r=m.getAttribute('refines');if(r&&r[0]==='#'&&deadIds.has(r.slice(1))&&!ids.has(r.slice(1)))drop(m)}
+    await setText(oe,serial(o));
+    for(const i of ncx){const e=get(loc(i));if(e){const d=parse(await text(e),base(e.name));pruneNcx(d,e.name,gone);await setText(e,serial(d))}}
+    for(const i of items){
+      const f=loc(i);if(gone.has(f)||[...renamed.values()].includes(f)||!words(i).includes('nav'))continue;
+      const e=get(f);if(e){const d=parsePage(await text(e),base(f));for(const n of all(d,'nav'))if(n.isConnected)pruneNav(n,f,gone);await setText(e,serial(d))}
+    }
+  }
+  es=es.filter(e=>!gone.has(e.name));
+  /* In-book links to a deleted page become plain text. */
+  let unlinked=0;
+  for(const e of es){
+    if(!/\.x?html?$/i.test(e.name))continue;
+    const s=await text(e);if(!/(nav|intro)\.xhtml/i.test(s))continue;
+    const t=s.replace(/(<a\b[^>]*?)\s+href\s*=\s*(["'])(.*?)\2/gi,(m,a,q,h)=>gone.has(resolve(e.name,h.replace(/&amp;/g,'&')))?(unlinked++,a):m);
+    if(t!==s)await setText(e,t);
+  }
+  if(unlinked)notes.push(unlinked+' link(s) to removed pages turned into plain text');
+  const mi=es.findIndex(e=>e.name==='mimetype');
+  if(mi>=0){const [m]=es.splice(mi,1);if(m.method){m.data=await bytes(m);m.method=0}es.unshift(m)}
+  return {changed:true,blob:writeZip(es),removed:[...gone].map(base),excerpt,long,notes};
+}
+
+/* ---------- Page ---------- */
+const $=id=>document.getElementById(id),canFolder='showDirectoryPicker' in window;
+let queue=[],busy=false,reportText='';
+const LABEL={waiting:'Waiting',working:'Working…',cleaned:'Cleaned',unchanged:'No change',failed:'Failed'};
+const row=q=>{
+  const li=q.li??=document.createElement('li');li.className=q.state;li.replaceChildren();
+  const add=(t,s,c)=>{const n=document.createElement(t);n.textContent=s;n.dir='auto';if(c)n.className=c;li.append(n)};
+  add('b',q.file.name);add('i',LABEL[q.state]);
+  if(q.info)add('small',q.info);
+  if(q.excerpt)add('small','Removed intro text: '+q.excerpt);
+  if(q.warn)add('small',q.warn,'warn');
+  return li;
+};
+const buttons=()=>{const off=busy||!queue.length;$('toFolder').disabled=off||!canFolder;for(const i of ['toZip','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','onlyTagged','copyAll'])$(i).disabled=busy;
+  $('hint').textContent=(queue.length?queue.length+' book'+(queue.length>1?'s':'')+' in the list. ':'No books added yet. ')+(canFolder?'Each run saves into its own new “Cleaned EPUBs” subfolder. If the browser refuses a folder such as Downloads, choose or create a folder inside it.':'To save straight to a folder, open this page in Chrome or Edge.')};
+const hide=()=>{$('report').hidden=true;reportText=''};
+function add(files){
+  if(busy)return;hide();
+  const seen=new Set(queue.map(q=>q.key));
+  for(const [f,path] of files){
+    if(!/\.epub$/i.test(f.name))continue;
+    const key=[path||f.name,f.size,f.lastModified].join('|');if(seen.has(key))continue;seen.add(key);
+    const q={file:f,key,state:'waiting'};queue.push(q);$('list').append(row(q));
+  }
+  buttons();
+}
+async function walk(h,path,out){
+  if(h.isFile)out.push([await new Promise((y,n)=>h.file(y,n)),path+h.name]);
+  else{const r=h.createReader();for(;;){const b=await new Promise((y,n)=>r.readEntries(y,n));if(!b.length)break;for(const c of b)await walk(c,path+h.name+'/',out)}}
+}
+const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`};
+function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
+const put=async(d,name,data)=>{const h=await d.getFileHandle(name,{create:true}),w=await h.createWritable();try{await w.write(data);await w.close()}catch(e){try{await w.abort()}catch{}throw e}
+  if(h.name!==name)throw Error('The browser changed the filename')};
+
+async function run(root){
+  busy=true;buttons();
+  const when=stamp(),label='Cleaned EPUBs '+when,opt={onlyTagged:$('onlyTagged').checked},copyAll=$('copyAll').checked;
+  let out,zip=[],zipSize=0,part=1,fatal='';
+  const used=new Map(),n=queue.length;
+  const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
+  $('report').hidden=false;$('bar').hidden=false;$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
+  for(const q of queue){q.state='waiting';q.info=q.excerpt=q.warn='';row(q)}
+  try{
+    if(root)out=await root.getDirectoryHandle(label,{create:true});
+    let i=0;
+    for(const q of queue){
+      $('sum').textContent=`Cleaning ${i+1} of ${n}`;q.state='working';row(q);
+      try{
+        const r=await cleanEpub(await q.file.arrayBuffer(),opt);
+        const data=r.changed?r.blob:copyAll?q.file:null;let sub='';
+        if(data){
+          const k=q.file.name.toLowerCase(),c=(used.get(k)||0)+1;used.set(k,c);if(c>1)sub='Same name '+c;
+          if(out)await put(sub?await out.getDirectoryHandle(sub,{create:true}):out,q.file.name,data);
+          else{
+            if(zipSize+data.size>3.5e9)flush();
+            let crc=0;for(let o=0;o<data.size;o+=16777216)crc=crc32(new Uint8Array(await data.slice(o,o+16777216).arrayBuffer()),crc);
+            const e=newEntry((sub?sub+'/':'')+q.file.name);
+            Object.assign(e,{crc,size:data.size,csize:data.size,data});zip.push(e);zipSize+=data.size;
+          }
+        }
+        q.state=r.changed?'cleaned':'unchanged';
+        q.info=[r.changed?'Removed '+r.removed.join(' and '):r.note,...(r.notes||[]),...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].join('. ');
+        q.excerpt=r.excerpt||'';
+        if(r.long)q.warn='The removed intro was long. Check that it wasn’t the book’s own introduction.';
+      }catch(e){q.state='failed';q.info='';q.warn=e.message||String(e)}
+      row(q);$('bar').value=++i/n;
+      await new Promise(r=>setTimeout(r));
+    }
+  }catch(e){fatal='Stopped: '+(e.message||e)}
+  const by=s=>queue.filter(q=>q.state===s),c=by('cleaned'),u=by('unchanged'),f=by('failed');
+  const head=`${c.length} of ${n} files cleaned`;
+  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[q.info,q.excerpt&&'Removed intro text: '+q.excerpt,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
+  reportText=['EPUB cleaning report, '+when,'',head,`${u.length} needed no change, ${f.length} failed`,...(fatal?[fatal]:[]),...sec('CLEANED',c),...sec('FAILED',f),...sec('NO CHANGE',u)].join('\r\n')+'\r\n';
+  let where='';
+  const rep=new Blob(['\uFEFF'+reportText],{type:'text/plain'});
+  if(out&&!fatal){where=`Saved in “${label}” inside “${root.name}”, with a report.`;try{await put(out,'cleaning-report.txt',rep)}catch{where=where.replace(', with a report','')}}
+  else if(!root){
+    if(zip.length){const e=newEntry('cleaning-report.txt'),b=new Uint8Array(await rep.arrayBuffer());Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true);where='The ZIP is in your downloads, with a report inside.'}
+    else where='There was nothing to save.';
+  }
+  $('sum').textContent=head;$('sub').textContent=[`${u.length} needed no change, ${f.length} failed.`,fatal||where].join(' ');
+  $('bar').hidden=true;$('saveReport').hidden=false;
+  const rank={failed:0,cleaned:1,unchanged:2,waiting:3};$('list').append(...[...queue].sort((a,b)=>rank[a.state]-rank[b.state]).map(q=>q.li));
+  busy=false;buttons();
+}
+$('pickFiles').onclick=()=>$('files').click();$('pickFolder').onclick=()=>$('folder').click();
+for(const i of ['files','folder'])$(i).onchange=e=>{add([...e.target.files].map(f=>[f,f.webkitRelativePath]));e.target.value=''};
+addEventListener('dragover',e=>{e.preventDefault();$('drop').classList.add('over')});
+addEventListener('dragleave',e=>{if(!e.relatedTarget)$('drop').classList.remove('over')});
+addEventListener('drop',async e=>{
+  e.preventDefault();$('drop').classList.remove('over');if(busy)return;
+  const hs=[...e.dataTransfer.items].map(i=>i.webkitGetAsEntry?.()).filter(Boolean),out=[];
+  try{for(const h of hs)await walk(h,'',out)}catch(x){$('hint').textContent='Some dropped files could not be read: '+x.message}
+  add(out);
+});
+$('toFolder').onclick=async()=>{let d;try{d=await showDirectoryPicker({mode:'readwrite',id:'epub-out'})}catch(e){if(e.name!=='AbortError')$('hint').textContent='Could not open that folder: '+e.message;return}run(d)};
+$('toZip').onclick=()=>run(null);
+$('clear').onclick=()=>{queue=[];$('list').replaceChildren();hide();buttons()};
+$('saveReport').onclick=()=>download(new Blob(['\uFEFF'+reportText],{type:'text/plain'}),'cleaning-report.txt');
+addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
+buttons();
+}
+</script>
+</body>
+</html>

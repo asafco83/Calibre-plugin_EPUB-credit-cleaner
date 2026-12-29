@@ -25,6 +25,17 @@ Needs calibre 5 or later. Tested on calibre 9.19 for Windows.
 
 Open **Preferences → Plugins**, search for "EPUB Credit Cleaner" and click **Customize plugin**. You'll see how many books were cleaned, which ones, and what was removed from each. The "Skip books that have no intro.xhtml" setting is there too.
 
+## Web version
+
+Clean a batch of EPUBs in your browser, without calibre: **[open the web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**
+
+- Add files or a whole folder. Clean copies are saved with the same filenames, along with a report of what was cleaned.
+- Everything runs on your computer. Your books are not uploaded.
+- Use Chrome or Edge to save straight to a folder. Other browsers can download a ZIP.
+- Unlike the plugin, it also processes books that only have `nav.xhtml`, unless you tick "Skip books that have no intro.xhtml".
+
+It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline.
+
 ## Build
 
 The plugin is the single file `__init__.py`. After editing it, put it at the top level of a new ZIP:
