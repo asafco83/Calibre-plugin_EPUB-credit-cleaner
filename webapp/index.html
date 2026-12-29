@@ -2,10 +2,10 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<title>EPUB credit cleaner</title>
+<title>EPUB Fixer</title>
 <meta name="viewport" content="width=device-width">
 <style>
-:root{color-scheme:light dark;--bg:light-dark(#fff,#191014);--ink:light-dark(#22141a,#f5ebee);--soft:light-dark(#6d5a61,#b9a4ac);--line:light-dark(#e6dade,#3d2a32);--band:#5b1226;--act:light-dark(#8e1b3b,#ff9db3);--on:light-dark(#fff,#2a0812);--good:light-dark(#17663a,#7fd6a0);--bad:light-dark(#a33a00,#ffad7a)}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#0e171b);--ink:light-dark(#10232b,#e8f1f4);--soft:light-dark(#536770,#9db3bc);--line:light-dark(#d6e1e5,#25373f);--band:#0b4a5e;--act:light-dark(#0b5f79,#7fd3ee);--on:light-dark(#fff,#04222c);--good:light-dark(#17663a,#7fd6a0);--bad:light-dark(#a33a00,#ffad7a)}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Segoe UI",system-ui,sans-serif}
@@ -25,14 +25,14 @@ code{font-family:Consolas,monospace;font-size:.94em}
 #drop .row{justify-content:center}
 button{font:inherit;font-weight:600;min-height:44px;padding:8px 18px;border-radius:8px;border:1px solid currentColor;background:none;color:inherit;cursor:pointer}
 button.main{background:var(--act);color:var(--on);border-color:var(--act)}
-#drop button{background:#fff;color:#5b1226;border-color:#fff}
+#drop button{background:#fff;color:#0b4a5e;border-color:#fff}
 button:disabled{opacity:.45;cursor:default}
-:focus-visible{outline:3px solid #e58ba2;outline-offset:2px}
+:focus-visible{outline:3px solid #35a7c9;outline-offset:2px}
 label{display:flex;gap:10px;padding-block:6px;cursor:pointer;max-width:75ch}
-input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:#a3254a}
+input[type=checkbox]{width:20px;height:20px;margin:2px 0 0;flex:none;accent-color:#0b7a9b}
 small,.soft{color:var(--soft);font-size:14px}
 label small{display:block}
-progress{width:100%;height:10px;accent-color:#a3254a}
+progress{width:100%;height:10px;accent-color:#0b7a9b}
 #opts{margin-block:0 16px}
 #report{border-block:1px solid var(--line);padding-block:20px;margin-block:20px}
 ul{list-style:none;padding:0;margin-block:16px 0}
@@ -40,26 +40,29 @@ li{display:grid;grid-template-columns:minmax(0,1fr) 9em;gap:2px 16px;padding-blo
 li b{font-weight:600;overflow-wrap:anywhere;text-align:start}
 li i{font-style:normal;font-weight:600;text-align:end;color:var(--soft)}
 li small{grid-column:1/-1;overflow-wrap:anywhere}
-li.cleaned i{color:var(--good)}li.failed i,.warn{color:var(--bad)}
+li.fixed i{color:var(--good)}li.failed i,li.check i,li.needs i,.warn{color:var(--bad)}
 @media(max-width:520px){li{grid-template-columns:minmax(0,1fr)}li i{text-align:start}}
+select{font:inherit;min-height:44px;padding:6px 10px;border-radius:8px;border:1px solid var(--soft);background:var(--bg);color:inherit;max-width:100%}
+li label{grid-column:1/-1;align-items:center;flex-wrap:wrap;font-size:14px}
 </style>
 </head>
 <body>
 <header>
-<h1>EPUB credit cleaner</h1>
-<p><span>Removes <code>intro.xhtml</code> and <code>nav.xhtml</code> from tagged books, and saves clean copies under the same filenames. The chapter menu keeps working. Your originals are never changed, and nothing leaves this computer.</span></p>
+<h1>EPUB Fixer</h1>
+<p><span>Removes <code>intro.xhtml</code> and <code>nav.xhtml</code> credit pages, corrects text and page turning that run the wrong way, and saves fixed copies under the same filenames. The chapter menu keeps working. Your originals are never changed, and nothing leaves this device.</span></p>
 <div id="drop">
 <p>Drop EPUB files or folders here</p>
 <div class="row"><button id="pickFiles">Choose files</button><button id="pickFolder">Choose a folder</button></div>
-<input id="files" type="file" multiple accept=".epub" hidden><input id="folder" type="file" webkitdirectory hidden>
+<input id="files" type="file" multiple accept=".epub,application/epub+zip" hidden><input id="folder" type="file" webkitdirectory hidden>
 </div>
 </header>
 <main>
 <div id="opts">
-<label><input type="checkbox" id="onlyTagged" checked><span>Skip books that have no <code>intro.xhtml</code><small>Many ordinary books contain a <code>nav.xhtml</code> that is just their table of contents. Keep this ticked to leave those alone.</small></span></label>
-<label><input type="checkbox" id="copyAll"><span>Also save the books that needed no cleaning<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
+<label><input type="checkbox" id="autoDir" checked><span>Autofix direction<small>Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right.</small></span></label>
+<label><input type="checkbox" id="onlyTagged" checked><span>Skip books that have no <code>intro.xhtml</code><small>Applies to removing credit pages only. In most books <code>nav.xhtml</code> is just the table of contents, so keep this ticked to leave it alone.</small></span></label>
+<label><input type="checkbox" id="copyAll"><span>Also save the books that needed no fixing<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
 </div>
-<div class="row"><button class="main" id="toFolder" disabled>Clean and save to a folder</button><button id="toZip" disabled>Clean and download as ZIP</button><button id="clear" disabled>Clear list</button></div>
+<div class="row"><button class="main" id="toFolder" disabled>Fix and save to a folder</button><button id="toZip" disabled>Fix and download as ZIP</button><button id="check" disabled>Check only</button><button id="clear" disabled>Clear list</button></div>
 <p class="soft" id="hint" style="margin-top:10px"></p>
 <section id="report" hidden aria-live="polite"><h2 id="sum"></h2><p id="sub"></p><progress id="bar" max="1" value="0"></progress><button id="saveReport" hidden>Download report</button></section>
 <ul id="list"></ul>
@@ -101,11 +104,11 @@ async function text(e){
   const b=await bytes(e);
   if(b[0]===0xff&&b[1]===0xfe)return new TextDecoder('utf-16le').decode(b);
   if(b[0]===0xfe&&b[1]===0xff)return new TextDecoder('utf-16be').decode(b);
-  const m=/^<\?xml[^>]*encoding=["']([\w-]+)/.exec(dec.decode(b.subarray(0,200)));
+  const m=/^(?:<\?xml[^>]*encoding=|@charset )["']([\w-]+)/.exec(dec.decode(b.subarray(0,200)));
   try{return new TextDecoder(m?m[1]:'utf-8').decode(b)}catch{return dec.decode(b)}
 }
 async function setText(e,s){
-  const b=enc.encode(s.replace(/^(<\?xml[^>]*encoding=["'])[\w-]+/,'$1utf-8'));
+  const b=enc.encode(s.replace(/^(<\?xml[^>]*encoding=["'])[\w-]+/,'$1utf-8').replace(/^@charset "[^"]*"/,'@charset "utf-8"'));
   e.crc=crc32(b);e.size=b.length;e.method=8;e.data=await pipe(b,new CompressionStream('deflate-raw'));
 }
 const newEntry=name=>({name,raw:enc.encode(name),flags:0x800,method:0,time:0x5c210000,crc:0,size:0,attr:0,data:new Uint8Array()});
@@ -146,6 +149,7 @@ const resolve=(from,href)=>{
   const o=[];for(const s of (h[0]==='/'?h:dir(from)+h).split('/'))if(s==='..')o.pop();else if(s&&s!=='.')o.push(s);
   return o.join('/');
 };
+
 const drop=n=>{const t=n.previousSibling;if(t&&t.nodeType===3&&!t.data.trim())t.remove();n.remove()};
 const words=a=>(a.getAttribute('properties')||'').split(/\s+/).filter(Boolean);
 
@@ -168,7 +172,7 @@ function pruneNcx(d,file,gone){
   }
 }
 
-/* ---------- Clean one book ---------- */
+/* ---------- Remove the credit pages of one book ---------- */
 const isTarget=p=>/^(nav|intro)\.xhtml$/i.test(base(p)),isIntro=p=>/^intro\.xhtml$/i.test(base(p));
 async function cleanEpub(buf,{onlyTagged=false}={}){
   let es=readZip(buf);
@@ -243,21 +247,260 @@ async function cleanEpub(buf,{onlyTagged=false}={}){
   return {changed:true,blob:writeZip(es),removed:[...gone].map(base),excerpt,long,notes};
 }
 
+/* ---------- Scripts and stylesheets ---------- */
+const RTL=/(?=\p{L})[\p{Script=Hebrew}\p{Script=Arabic}\p{Script=Syriac}\p{Script=Thaana}\p{Script=Nko}]/gu;
+const CJK=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}\p{Script=Bopomofo}]/gu;
+const hits=(s,r)=>(s.match(r)||[]).length;
+const letters=s=>{const rtl=hits(s,RTL),cjk=hits(s,CJK);return {rtl,cjk,ltr:hits(s,/\p{L}/gu)-rtl-cjk}};
+const flip=d=>d==='rtl'?'ltr':'rtl',SIDE={rtl:'right',ltr:'left'},NAME={rtl:'right to left',ltr:'left to right'};
+const BLOCK='p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,pre,div,section,article,aside,header,footer,main,nav,figure,address,center,body';
+
+/* Where a stylesheet sets a direction or a left/right alignment. Offsets point into the original text. */
+function marksIn(css){
+  const blank=css.replace(/\/\*[\s\S]*?\*\/|"(?:[^"\\\n]|\\.)*"|'(?:[^'\\\n]|\\.)*'/g,m=>' '.repeat(m.length)),out=[];
+  for(const m of blank.matchAll(/([^{};]*)\{([^{}]*)\}/g)){
+    const sel=css.slice(m.index,m.index+m[1].length).replace(/\/\*[\s\S]*?\*\/|<!--|-->/g,' ').trim();
+    if(!sel||sel[0]==='@')continue;
+    const at=m.index+m[1].length+1;
+    for(const d of m[2].matchAll(/(?<![-\w])(direction|text-align)(\s*:\s*)(ltr|rtl|left|right)(?![-\w])/gi)){
+      const a=at+d.index+d[1].length+d[2].length;
+      out.push({sel,prop:d[1].toLowerCase(),val:d[3].toLowerCase(),a,b:a+d[3].length,right:0,wrong:0});
+    }
+  }
+  return out;
+}
+const OTHER={ltr:'rtl',rtl:'ltr',left:'right',right:'left'};
+/* Inline styles are edited as text, so reader-specific properties survive. */
+const declRe=p=>new RegExp('(^|;)\\s*'+p+'\\s*:[^;]*(?=;|$)','gi');
+const delDecl=(el,p)=>{const s=el.getAttribute('style');if(!s)return;const t=s.replace(declRe(p),'$1').replace(/;{2,}/g,';').replace(/^[;\s]+/,'');t.trim()?el.setAttribute('style',t):el.removeAttribute('style')};
+const setDecl=(el,p,v)=>{delDecl(el,p);const s=(el.getAttribute('style')||'').trim().replace(/;$/,'');el.setAttribute('style',(s?s+'; ':'')+p+': '+v)};
+const getDecl=(el,p)=>{const m=[...(el.getAttribute('style')||'').matchAll(new RegExp('(?:^|;)\\s*'+p+'\\s*:\\s*([\\w-]+)','gi'))].pop();return m?m[1].toLowerCase():''};
+
+/* A sealed, invisible frame (no scripts, no network) that tells us how a page really displays. */
+let frameDoc;
+async function frame(){
+  if(frameDoc)return frameDoc;
+  const f=document.createElement('iframe');f.setAttribute('sandbox','allow-same-origin');f.setAttribute('aria-hidden','true');f.tabIndex=-1;f.title='';
+  f.style.cssText='position:fixed;left:-9999px;top:0;width:600px;height:600px;border:0;visibility:hidden';
+  f.srcdoc='<!DOCTYPE html><html><head><meta http-equiv="Content-Security-Policy" content="default-src \'none\'; style-src \'unsafe-inline\'"></head><body></body></html>';
+  await new Promise(r=>{f.onload=r;document.body.append(f)});
+  return frameDoc=f.contentDocument;
+}
+const side=a=>/center/.test(a)?'center':a.replace(/^-\w+-/,'');
+async function measure(pg,cssOf){
+  const doc=await frame(),src=pg.doc.documentElement,copy=src.cloneNode(true);
+  const from=[src,...src.querySelectorAll('*')],to=[copy,...copy.querySelectorAll('*')],at=new Map(from.map((n,i)=>[n,to[i]]));
+  for(const s of pg.sheets){const n=at.get(s.el),st=doc.createElement('style');st.textContent=cssOf(s.key);if(s.el.getAttribute('media'))st.media=s.el.getAttribute('media');n.replaceWith(st)}
+  /* Strip anything that could load while the copy is still inert. */
+  for(const n of copy.querySelectorAll('script,link,meta,base,img,svg,picture,video,audio,source,track,object,embed,iframe,input'))n.remove();
+  doc.replaceChild(doc.adoptNode(copy),doc.documentElement);
+  const look=n=>{const c=doc.defaultView.getComputedStyle(n);return {dir:c.direction,align:side(c.textAlign)}};
+  const r={root:look(at.get(pg.body)).dir,blocks:pg.blocks.map(b=>look(at.get(b.el)))};
+  copy.replaceChildren();return r;
+}
+
+/* ---------- Fix the direction of one book ---------- */
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+async function fixDirection(buf,{force='',apply=true}={}){
+  const es=readZip(buf),byName=new Map(es.map(e=>[e.name,e])),get=n=>byName.get(n);
+  const cont=get('META-INF/container.xml');if(!cont)throw Error('Not a valid EPUB (no container.xml)');
+  const ee=get('META-INF/encryption.xml');
+  if(ee){const locked=new Set(all(parse(await text(ee),'encryption.xml'),'CipherReference').map(c=>resolve('',c.getAttribute('URI'))));
+    if(es.some(e=>locked.has(e.name)&&/\.(x?html?|opf|css)$/i.test(e.name)))throw Error('This book is copy-protected (DRM), so it can’t be edited')}
+  const paths=new Set(all(parse(await text(cont),'container.xml'),'rootfile').map(r=>r.getAttribute('full-path')).filter(p=>/\.opf$/i.test(p)||get(p)));
+  if(!paths.size)throw Error('Not a valid EPUB (no package file)');
+
+  /* Read the package, every page, and every stylesheet the pages use. */
+  const books=[],pages=[],sheets=new Map(),seen=new Set();
+  const addSheet=(key,e,css)=>{if(!sheets.has(key))sheets.set(key,{e,css,marks:marksIn(css)})};
+  const load=async(path,deep=0)=>{const e=get(path);if(!e||sheets.has(path)||deep>5)return;const css=await text(e);addSheet(path,e,css);for(const m of css.matchAll(IMPORT))await load(resolve(path,m[1]||m[2]),deep+1)};
+  const IMPORT=/@import\s+(?:url\(\s*["']?([^"')]+)["']?\s*\)|["']([^"']+)["'])([^;]*);/gi;
+  const now=k=>{const s=sheets.get(k);return s?s.now??s.css:''};
+  const cssOf=(k,deep=0)=>now(k).replace(IMPORT,(m,a,b,media)=>{const p=resolve(k.split('#')[0],a||b);if(deep>5||!p||!sheets.has(p))return '';const c=cssOf(p,deep+1);return media.trim()?`@media ${media}{${c}}`:c});
+  let fixed=false;
+  for(const path of paths){
+    const e=get(path);if(!e)throw Error('Not a valid EPUB (package file is missing)');
+    const o=parse(await text(e),base(path)),spine=all(o,'spine')[0];if(!spine)throw Error('Not a valid EPUB (no reading order)');
+    books.push({e,o,spine});
+    if(all(o,'meta').some(m=>/^(rendition:layout|fixed-layout)$/.test(m.getAttribute('property')||m.getAttribute('name')||'')&&/pre-paginated|true/.test(m.getAttribute('content')||m.textContent)))fixed=true;
+    const order=new Set(all(spine,'itemref').map(r=>r.getAttribute('idref')));
+    for(const it of all(o,'item')){
+      const f=resolve(path,it.getAttribute('href')),pe=get(f);
+      if(!pe||seen.has(f)||!(/xhtml|text\/html/.test(it.getAttribute('media-type')||'')||/\.x?html?$/i.test(f)))continue;
+      seen.add(f);
+      const doc=parsePage(await text(pe),base(f)),body=all(doc,'body')[0];if(!body)continue;
+      const pg={f,e:pe,doc,body,read:order.has(it.getAttribute('id')),sheets:[],blocks:[],dirty:false},tally=new Map();
+      const tw=doc.createTreeWalker(body,4);
+      for(let t;t=tw.nextNode();){
+        if(!t.data.trim()||t.parentNode.closest('script,style,svg'))continue;
+        const b=t.parentNode.closest(BLOCK);tally.set(b,(tally.get(b)||'')+t.data+' ');
+      }
+      pg.n={rtl:0,ltr:0,cjk:0};pg.text=[...tally.values()].join('\n');
+      for(const [el,s] of tally){const n=letters(s);pg.blocks.push({el,n});for(const k in n)pg.n[k]+=n[k]}
+      let i=0;
+      for(const s of doc.querySelectorAll('link,style')){
+        if(s.localName==='style'){const key=f+'#'+i++;addSheet(key,null,s.textContent);sheets.get(key).el=s;pg.sheets.push({el:s,key});for(const m of s.textContent.matchAll(IMPORT))await load(resolve(f,m[1]||m[2]))}
+        else if(/(^|\s)stylesheet(\s|$)/i.test(s.getAttribute('rel')||'')&&!/alternate/i.test(s.getAttribute('rel'))){const key=resolve(f,s.getAttribute('href'));if(key&&get(key)){await load(key);pg.sheets.push({el:s,key})}}
+      }
+      pages.push(pg);
+    }
+  }
+
+  /* Which way should this book run? Decided by its text, not by its language tag. */
+  const sum={rtl:0,ltr:0,cjk:0};for(const p of pages)if(p.read)for(const k in sum)sum[k]+=p.n[k];
+  const count=sum.rtl+sum.ltr,share=count?sum.rtl/count:0;
+  const ask=(why,canForce=true)=>({state:'check',warn:why,canForce});
+  let first=0,last=0;
+  for(const p of pages)for(const [w] of p.text.replace(/\p{M}/gu,'').matchAll(/[א-ת]{3,}/g)){if(/^[םןץףך]/.test(w))first++;if(/[םןץףך]$/.test(w))last++}
+  if(first>20&&first>last*3)return ask('The Hebrew letters in this book are stored backwards, so changing the direction can’t repair it. Left unchanged.',false);
+  let D=force;
+  if(!D){
+    if(sum.cjk>.2*(count+sum.cjk))return {state:'ok',info:'Chinese, Japanese or Korean text, left alone'};
+    if(count<200)return ask('Too little text to tell the direction (probably a picture book). Left unchanged.');
+    if(share>.3&&share<.7)return ask(`Mixed languages: ${Math.round(share*100)}% of the letters are right to left. Left unchanged.`);
+    D=share>=.7?'rtl':'ltr';
+    if(D==='ltr'&&(fixed||count<3000)&&books.some(b=>b.spine.getAttribute('page-progression-direction')==='rtl'))return ask('The text is left to right but the pages turn right to left. That is normal for manga, so it was left unchanged.');
+  }
+  const O=flip(D),issues=[],info=[];
+
+  /* What is wrong? */
+  const turn=books.filter(b=>{const p=b.spine.getAttribute('page-progression-direction');return D==='rtl'?p!=='rtl':p==='rtl'});
+  const modes=books.flatMap(b=>all(b.o,'meta').filter(m=>m.getAttribute('name')==='primary-writing-mode'&&m.getAttribute('content')===(D==='rtl'?'horizontal-lr':'horizontal-rl')));
+  if(turn.length||modes.length)issues.push(`pages turned ${NAME[O]}`);
+  let strays=0,off=0,mine=0;const live=fixed?[]:pages;
+  for(const p of live){
+    const t=p.n[D],u=p.n[O];
+    p.T=u>=200&&u>=.8*(t+u)&&!force?O:D;const X=flip(p.T);
+    for(const b of p.blocks)b.want=b.n[p.T]>b.n[X]?p.T:!b.n[p.T]&&b.n[X]>=20?X:null;
+    p.was=await measure(p,cssOf);
+    let all=0,bad=0;
+    p.blocks.forEach((b,i)=>{
+      if(b.want===p.T){all+=b.n[p.T];if(p.was.blocks[i].dir!==p.T)bad+=b.n[p.T]}
+      if(b.want===D){mine+=b.n[D];if(p.was.blocks[i].align===SIDE[O])off+=b.n[D]}
+    });
+    p.bad=bad>.1*all;if(bad&&!p.bad&&p.read)strays++;
+  }
+  /* Hidden pages, such as a contents file, are fixed along with the rest but are no reason to change a book. */
+  /* A few lines on the far side are signatures or dates. A quarter of the book is a mistake. */
+  const align=off>=.25*mine&&off>0,shown=live.filter(p=>p.read),bad=shown.filter(p=>p.bad),withText=shown.filter(p=>p.blocks.length).length;
+  for(const T of [D,O]){const n=bad.filter(p=>p.T===T).length;if(n)issues.push(`${n} of ${plural(withText,'page')} ran ${NAME[flip(T)]}${T===O?' although the page is in the other language':''}`)}
+  if(align)issues.push(`text was aligned to the ${SIDE[O]}`);
+  if(strays)info.push(`On ${plural(strays,'page')}, a few paragraphs run the other way. That is often deliberate, so they were left as they are`);
+  const lang=all(books[0].o,'language')[0]?.textContent.trim()||'';
+  if(lang&&/^(he|iw|yi|ar|fa|ur|ps|sd|ug|ckb|dv|syr|heb|ara|fas|per|urd|yid)\b/i.test(lang)!==(D==='rtl'))info.push(`The book’s language tag is “${lang}”, which doesn’t match its text. Not changed`);
+  if(fixed&&issues.length)info.push('Fixed-layout book, so only the page turning is changed');
+  const res={dir:D,issues,info:info.join('. ')};
+  if(!issues.length)return {...res,state:'ok'};
+  if(!apply)return {...res,state:'needs'};
+
+  /* Fix stylesheets: change a rule only if it mostly governs text of the book's own direction. */
+  const cache=new WeakMap(),tally=el=>{let n=cache.get(el);if(!n)cache.set(el,n=letters(el.textContent));return n};
+  const reach=k=>{const s=new Set([k]);for(const x of s)for(const m of (sheets.get(x)?.css||'').matchAll(IMPORT)){const p=resolve(x.split('#')[0],m[1]||m[2]);if(p)s.add(p)}return s};
+  let badLetters=0;
+  for(const p of live){
+    if(p.bad&&p.T===D)badLetters+=p.n[D];
+    for(const k of new Set(p.sheets.flatMap(s=>[...reach(s.key)])))for(const m of sheets.get(k)?.marks||[]){
+      if(!(m.prop==='direction'?p.bad&&p.T===D&&m.val===O:align&&m.val===SIDE[O]))continue;
+      let els=[];try{els=p.doc.querySelectorAll(m.sel)}catch{}
+      for(const el of els){const n=tally(el);m.wrong+=n[D];m.right+=n[O]}
+    }
+  }
+  for(const s of sheets.values()){
+    let css=s.css;
+    for(const m of [...s.marks].reverse())if(m.wrong>m.right&&(m.prop==='text-align'||m.wrong>=.1*badLetters))css=css.slice(0,m.a)+OTHER[m.val]+css.slice(m.b);
+    if(css!==s.css)s.now=css;
+  }
+  /* Fix pages, then look at each one again and correct whatever the stylesheet still overrides. */
+  let left=0;
+  for(const p of live){
+    for(const s of p.sheets)if(s.el.localName==='style'&&sheets.get(s.key).now!=null){s.el.textContent=now(s.key);p.dirty=true}
+    const T=p.T,X=flip(T);
+    if(p.bad){
+      p.dirty=true;
+      for(const el of p.doc.querySelectorAll('[dir],[style]')){
+        if(el.localName==='bdo')continue;
+        const n=tally(el);if(n[T]<=n[X])continue;
+        if((el.getAttribute('dir')||'').toLowerCase()===X)el.removeAttribute('dir');
+        if(getDecl(el,'direction')===X)delDecl(el,'direction');
+      }
+      p.doc.documentElement.setAttribute('dir',T);p.body.setAttribute('dir',T);
+      for(const b of p.blocks)if(b.want===X&&!b.el.hasAttribute('dir'))b.el.setAttribute('dir',X);
+    }
+    if(align)for(const el of p.doc.querySelectorAll('[align],[style]')){
+      const n=tally(el);if(n[D]<=n[O])continue;
+      if((el.getAttribute('align')||'').toLowerCase()===SIDE[O]&&el.matches(BLOCK+',tr,tbody,thead')){el.setAttribute('align',SIDE[D]);p.dirty=true}
+      if(getDecl(el,'text-align')===SIDE[O]){setDecl(el,'text-align',SIDE[D]);p.dirty=true}
+    }
+    const goal=p.blocks.map((b,i)=>{const w=p.was.blocks[i];return {dir:p.bad?b.want:w.dir,align:align&&b.want===D&&w.align===SIDE[O]?SIDE[D]:w.align}});
+    for(let round=0;;round++){
+      const r=await measure(p,cssOf);let miss=0;const imp=round>1?' !important':'';
+      if(p.bad&&r.root!==T){miss++;if(round<4)for(const el of [p.doc.documentElement,p.body])setDecl(el,'direction',T+imp)}
+      else p.blocks.forEach((b,i)=>{
+        const g=goal[i],h=r.blocks[i];
+        if(g.dir&&h.dir!==g.dir){miss++;if(round<4)setDecl(b.el,'direction',g.dir+imp)}
+        if(h.align!==g.align){miss++;if(round<4)setDecl(b.el,'text-align',g.align+imp)}
+      });
+      if(!miss)break;p.dirty=true;if(round>=4){left+=miss;break}
+    }
+    if(p.dirty)await setText(p.e,serial(p.doc));
+  }
+  for(const s of sheets.values())if(s.e&&s.now!=null)await setText(s.e,s.now);
+  for(const m of modes)m.setAttribute('content',D==='rtl'?'horizontal-rl':'horizontal-lr');
+  for(const b of turn)b.spine.setAttribute('page-progression-direction',D);
+  for(const b of books)if(turn.includes(b)||modes.some(m=>m.ownerDocument===b.o))await setText(b.e,serial(b.o));
+  const mi=es.findIndex(e=>e.name==='mimetype');
+  if(mi>=0){const [m]=es.splice(mi,1);if(m.method){m.data=await bytes(m);m.method=0}es.unshift(m)}
+  return {...res,state:'fixed',blob:writeZip(es),warn:left?plural(left,'paragraph')+' could not be corrected. Look through this book.':''};
+}
+
+/* ---------- Both steps. If one can't be done, the other still is. ---------- */
+async function fixEpub(buf,{onlyTagged,direction,force,apply}){
+  const info=[],warn=[],errors=[];let blob=null,wrong=false,check=false,canForce=false,excerpt='';
+  const failed=e=>{const m=e.message||String(e);if(!errors.includes(m))errors.push(m)};
+  try{
+    const r=await cleanEpub(buf,{onlyTagged});
+    if(r.changed){
+      blob=r.blob;wrong=true;excerpt=r.excerpt;buf=await blob.arrayBuffer();
+      info.push((apply?'Removed ':'Has credit pages: ')+r.removed.join(' and '),...r.notes);
+      if(r.long)warn.push(apply?'The removed intro was long. Check that it wasn’t the book’s own introduction.':'The intro is long. Check that it isn’t the book’s own introduction.');
+    }else if(!direction)info.push(r.note);
+  }catch(e){failed(e)}
+  if(direction)try{
+    const r=await fixDirection(buf,{force,apply});
+    if(r.blob)blob=r.blob;
+    if(r.state==='fixed'||r.state==='needs')wrong=true;
+    if(r.state==='check')check=true;
+    canForce=!!r.canForce;
+    if(r.dir)info.push(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
+    if(r.issues?.length)info.push((apply?'Direction fixed: ':'Wrong direction: ')+r.issues.join('; '));
+    if(r.info)info.push(r.info);
+    if(r.warn)warn.push(r.warn);
+  }catch(e){failed(e)}
+  if(errors.length&&!wrong)throw Error(errors.join('. '));
+  return {state:wrong?(apply?'fixed':'needs'):check?'check':'ok',blob:apply?blob:null,info,excerpt,warn:[...warn,...errors].join(' '),canForce};
+}
+
 /* ---------- Page ---------- */
 const $=id=>document.getElementById(id),canFolder='showDirectoryPicker' in window;
 let queue=[],busy=false,reportText='';
-const LABEL={waiting:'Waiting',working:'Working…',cleaned:'Cleaned',unchanged:'No change',failed:'Failed'};
+const LABEL={waiting:'Waiting',working:'Working…',fixed:'Fixed',needs:'Needs fixing',ok:'Already right',check:'Please check',failed:'Failed'};
 const row=q=>{
   const li=q.li??=document.createElement('li');li.className=q.state;li.replaceChildren();
   const add=(t,s,c)=>{const n=document.createElement(t);n.textContent=s;n.dir='auto';if(c)n.className=c;li.append(n)};
   add('b',q.file.name);add('i',LABEL[q.state]);
   if(q.info)add('small',q.info);
-  if(q.excerpt)add('small','Removed intro text: '+q.excerpt);
+  if(q.excerpt)add('small','Intro text: '+q.excerpt);
   if(q.warn)add('small',q.warn,'warn');
+  if(q.canForce||q.force){
+    const l=document.createElement('label'),s=document.createElement('select');l.append('Direction for this book',s);
+    for(const [v,t] of [['','Detect automatically'],['rtl','Right to left'],['ltr','Left to right']])s.add(new Option(t,v,false,v===(q.force||'')));
+    s.disabled=busy;s.onchange=()=>{q.force=s.value};li.append(l);
+  }
   return li;
 };
-const buttons=()=>{const off=busy||!queue.length;$('toFolder').disabled=off||!canFolder;for(const i of ['toZip','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','onlyTagged','copyAll'])$(i).disabled=busy;
-  $('hint').textContent=(queue.length?queue.length+' book'+(queue.length>1?'s':'')+' in the list. ':'No books added yet. ')+(canFolder?'Each run saves into its own new “Cleaned EPUBs” subfolder. If the browser refuses a folder such as Downloads, choose or create a folder inside it.':'To save straight to a folder, open this page in Chrome or Edge.')};
+const buttons=()=>{const off=busy||!queue.length;$('toFolder').disabled=off||!canFolder;for(const i of ['toZip','check','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','onlyTagged','copyAll'])$(i).disabled=busy;
+  for(const s of document.querySelectorAll('#list select'))s.disabled=busy;
+  $('hint').textContent=(queue.length?queue.length+' book'+(queue.length>1?'s':'')+' in the list. ':'No books added yet. ')+(canFolder?'Each run saves into its own new “Fixed EPUBs” subfolder. If the browser refuses a folder such as Downloads, choose or create a folder inside it.':'To save straight to a folder, open this page in Chrome or Edge.')};
 const hide=()=>{$('report').hidden=true;reportText=''};
 function add(files){
   if(busy)return;hide();
@@ -278,22 +521,22 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
 const put=async(d,name,data)=>{const h=await d.getFileHandle(name,{create:true}),w=await h.createWritable();try{await w.write(data);await w.close()}catch(e){try{await w.abort()}catch{}throw e}
   if(h.name!==name)throw Error('The browser changed the filename')};
 
-async function run(root){
+async function run(root,apply=true){
   busy=true;buttons();
-  const when=stamp(),label='Cleaned EPUBs '+when,opt={onlyTagged:$('onlyTagged').checked},copyAll=$('copyAll').checked;
+  const when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,onlyTagged:$('onlyTagged').checked};
   let out,zip=[],zipSize=0,part=1,fatal='';
   const used=new Map(),n=queue.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
   $('report').hidden=false;$('bar').hidden=false;$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
-  for(const q of queue){q.state='waiting';q.info=q.excerpt=q.warn='';row(q)}
+  for(const q of queue){q.state='waiting';q.info=q.excerpt=q.warn='';q.canForce=false;row(q)}
   try{
     if(root)out=await root.getDirectoryHandle(label,{create:true});
     let i=0;
     for(const q of queue){
-      $('sum').textContent=`Cleaning ${i+1} of ${n}`;q.state='working';row(q);
+      $('sum').textContent=`${apply?'Fixing':'Checking'} ${i+1} of ${n}`;q.state='working';row(q);
       try{
-        const r=await cleanEpub(await q.file.arrayBuffer(),opt);
-        const data=r.changed?r.blob:copyAll?q.file:null;let sub='';
+        const r=await fixEpub(await q.file.arrayBuffer(),{...opt,force:q.force||''});
+        const data=r.blob||(apply&&copyAll?q.file:null);let sub='';
         if(data){
           const k=q.file.name.toLowerCase(),c=(used.get(k)||0)+1;used.set(k,c);if(c>1)sub='Same name '+c;
           if(out)await put(sub?await out.getDirectoryHandle(sub,{create:true}):out,q.file.name,data);
@@ -304,29 +547,30 @@ async function run(root){
             Object.assign(e,{crc,size:data.size,csize:data.size,data});zip.push(e);zipSize+=data.size;
           }
         }
-        q.state=r.changed?'cleaned':'unchanged';
-        q.info=[r.changed?'Removed '+r.removed.join(' and '):r.note,...(r.notes||[]),...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].join('. ');
-        q.excerpt=r.excerpt||'';
-        if(r.long)q.warn='The removed intro was long. Check that it wasn’t the book’s own introduction.';
+        q.state=r.state;q.canForce=!!r.canForce;
+        q.info=[...r.info,...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].filter(Boolean).join('. ');
+        q.excerpt=r.excerpt;q.warn=r.warn;
       }catch(e){q.state='failed';q.info='';q.warn=e.message||String(e)}
       row(q);$('bar').value=++i/n;
       await new Promise(r=>setTimeout(r));
     }
   }catch(e){fatal='Stopped: '+(e.message||e)}
-  const by=s=>queue.filter(q=>q.state===s),c=by('cleaned'),u=by('unchanged'),f=by('failed');
-  const head=`${c.length} of ${n} files cleaned`;
-  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[q.info,q.excerpt&&'Removed intro text: '+q.excerpt,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
-  reportText=['EPUB cleaning report, '+when,'',head,`${u.length} needed no change, ${f.length} failed`,...(fatal?[fatal]:[]),...sec('CLEANED',c),...sec('FAILED',f),...sec('NO CHANGE',u)].join('\r\n')+'\r\n';
+  const by=s=>queue.filter(q=>q.state===s),c=by(apply?'fixed':'needs'),u=by('ok'),k=by('check'),m=c.filter(q=>q.warn).length,f=by('failed');
+  const head=apply?`${c.length} of ${n} books fixed`:`${c.length} of ${n} books need${c.length===1?'s':''} fixing`;
+  const tail=`${u.length} already right, ${k.length+m} to check by hand, ${f.length} failed`;
+  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[q.info,q.excerpt&&'Intro text: '+q.excerpt,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
+  reportText=['EPUB Fixer report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec(apply?'FIXED':'NEEDS FIXING',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
   let where='';
   const rep=new Blob(['\uFEFF'+reportText],{type:'text/plain'});
-  if(out&&!fatal){where=`Saved in “${label}” inside “${root.name}”, with a report.`;try{await put(out,'cleaning-report.txt',rep)}catch{where=where.replace(', with a report','')}}
+  if(out&&!fatal){where=`Saved in “${label}” inside “${root.name}”, with a report.`;try{await put(out,'fixer-report.txt',rep)}catch{where=where.replace(', with a report','')}}
+  else if(!apply)where='Nothing was saved. Use one of the Fix buttons to save corrected copies.';
   else if(!root){
-    if(zip.length){const e=newEntry('cleaning-report.txt'),b=new Uint8Array(await rep.arrayBuffer());Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true);where='The ZIP is in your downloads, with a report inside.'}
+    if(zip.length){const e=newEntry('fixer-report.txt'),b=new Uint8Array(await rep.arrayBuffer());Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true);where='The ZIP is in your downloads, with a report inside.'}
     else where='There was nothing to save.';
   }
-  $('sum').textContent=head;$('sub').textContent=[`${u.length} needed no change, ${f.length} failed.`,fatal||where].join(' ');
+  $('sum').textContent=head;$('sub').textContent=[tail+'.',fatal||where].join(' ');
   $('bar').hidden=true;$('saveReport').hidden=false;
-  const rank={failed:0,cleaned:1,unchanged:2,waiting:3};$('list').append(...[...queue].sort((a,b)=>rank[a.state]-rank[b.state]).map(q=>q.li));
+  const rank={failed:0,check:1,needs:2,fixed:2,ok:3,waiting:4};$('list').append(...[...queue].sort((a,b)=>rank[a.state]-rank[b.state]).map(q=>q.li));
   busy=false;buttons();
 }
 $('pickFiles').onclick=()=>$('files').click();$('pickFolder').onclick=()=>$('folder').click();
@@ -341,8 +585,9 @@ addEventListener('drop',async e=>{
 });
 $('toFolder').onclick=async()=>{let d;try{d=await showDirectoryPicker({mode:'readwrite',id:'epub-out'})}catch(e){if(e.name!=='AbortError')$('hint').textContent='Could not open that folder: '+e.message;return}run(d)};
 $('toZip').onclick=()=>run(null);
+$('check').onclick=()=>run(null,false);
 $('clear').onclick=()=>{queue=[];$('list').replaceChildren();hide();buttons()};
-$('saveReport').onclick=()=>download(new Blob(['\uFEFF'+reportText],{type:'text/plain'}),'cleaning-report.txt');
+$('saveReport').onclick=()=>download(new Blob(['\uFEFF'+reportText],{type:'text/plain'}),'fixer-report.txt');
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
 buttons();
 }

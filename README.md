@@ -1,38 +1,53 @@
-# EPUB Credit Cleaner
+# EPUB Fixer
 
-A calibre plugin that automatically removes credit pages added by third-party taggers from EPUB books as you add them to your library.
+Cleans up EPUB books in two ways:
 
-It looks for two files inside each EPUB, `intro.xhtml` and `nav.xhtml`, and removes them along with every link to them.
+- **Credit pages:** removes the pages added by third-party taggers (`intro.xhtml` and `nav.xhtml`), along with every link to them.
+- **Direction:** corrects books whose text or page turning runs the wrong way, such as Hebrew or Arabic books set left to right.
 
-## Install
+Use it as a **calibre plugin**, which fixes books as you add them to your library, or as a **[web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**, which fixes a batch of files in your browser.
 
-1. Download [`EPUB Credit Cleaner.zip`](EPUB%20Credit%20Cleaner.zip) from this repo. Don't unzip it, and don't use GitHub's **Code → Download ZIP**, which packs the files differently.
-2. In calibre, open **Preferences → Plugins → Load plugin from file** and choose the ZIP.
-3. Restart calibre.
-
-Needs calibre 5 or later. Tested on calibre 9.19 for Windows.
+EPUB Fixer replaces EPUB Credit Cleaner.
 
 ## What it does
 
+**Credit pages**
+
+- Skips books that have no `intro.xhtml` (default). In most books `nav.xhtml` is just the normal table of contents. This setting doesn't affect the direction fix.
+- Keeps the chapter menu working. When `nav.xhtml` is removed, its chapter list is kept in a hidden `toc.xhtml`, without the credit link.
+- Watches for an `intro.xhtml` of more than 600 characters, because that may be the book's own introduction. The plugin leaves it in place and lists the book for you to check. The web app removes it and shows a warning.
+
+**Direction** (on by default)
+
+- Decides each book's direction from its text, not its language tag. A mismatched tag is reported but not changed.
+- Corrects the page-turning direction, the text direction, and text aligned to the wrong side. Paragraphs in the other language keep their own direction.
+- Leaves unclear books alone and lists them for you to check: mixed languages, very little text, manga, and Hebrew stored backwards. In the web app you can choose the direction for most of these yourself.
+- Doesn't mirror indents and margins. In fixed-layout books only the page turning is corrected.
+- EPUB 2 has no official page-turning setting. Many readers use it anyway, but a strict validator may complain.
+
+## calibre plugin
+
+1. If you have **EPUB Credit Cleaner**, remove it first in **Preferences → Plugins**. Its "Skip books" setting carries over.
+2. Download [`EPUB Fixer.zip`](EPUB%20Fixer.zip) from this repo. Don't unzip it, and don't use GitHub's **Code → Download ZIP**, which packs the files differently.
+3. In calibre, open **Preferences → Plugins → Load plugin from file** and choose the ZIP.
+4. Restart calibre.
+
+Needs calibre 5 or later. Version 2.0.0 was tested on calibre 7.6 for Linux.
+
 - Runs on every EPUB you add. Books already in your library are not touched.
 - Changes only the copy in your library, never the file you added.
-- Skips books that have no `intro.xhtml` (default). In most books `nav.xhtml` is just the normal table of contents.
-- Keeps the chapter menu working. When `nav.xhtml` is removed, its chapter list is kept in a hidden `toc.xhtml`, without the credit link.
-- Leaves a book alone, and lists it for you to check, if its `intro.xhtml` has more than 600 characters, because that may be the book's own introduction.
 - Never blocks an import: damaged or copy-protected books are added unchanged.
 
-## Report and settings
+For the settings and a report of what was fixed, open **Preferences → Plugins**, search for "EPUB Fixer" and click **Customize plugin**.
 
-Open **Preferences → Plugins**, search for "EPUB Credit Cleaner" and click **Customize plugin**. You'll see how many books were cleaned, which ones, and what was removed from each. The "Skip books that have no intro.xhtml" setting is there too.
+## Web app
 
-## Web version
+**[Open the web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**
 
-Clean a batch of EPUBs in your browser, without calibre: **[open the web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**
-
-- Add files or a whole folder. Clean copies are saved with the same filenames, along with a report of what was cleaned.
+- Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. **Check only** shows what is wrong without saving anything.
 - Everything runs on your computer. Your books are not uploaded.
 - Use Chrome or Edge to save straight to a folder. Other browsers can download a ZIP.
-- Like the plugin, it skips books that have no `intro.xhtml` by default. Untick that option to also process books that only have `nav.xhtml`.
+- Options: **Autofix direction** (on), **Skip books that have no `intro.xhtml`** (on), **Also save the books that needed no fixing** (off).
 
 It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline.
 
@@ -41,5 +56,5 @@ It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you 
 The plugin is the single file `__init__.py`. After editing it, put it at the top level of a new ZIP:
 
 ```powershell
-Compress-Archive -Force -Path __init__.py -DestinationPath "EPUB Credit Cleaner.zip"
+Compress-Archive -Force -Path __init__.py -DestinationPath "EPUB Fixer.zip"
 ```
