@@ -19,10 +19,11 @@ EPUB Fixer replaces EPUB Credit Cleaner.
 
 **Direction** (on by default)
 
-- Decides each book's direction from its text, not its language tag. A mismatched tag is reported but not changed.
+- Decides each book's direction from its text, not its language tag.
+- Retags Hebrew books that are marked as another language, such as `en-US`, to `he`. Other mismatches, such as Arabic or Yiddish text tagged as English, are not changed; the web app mentions them in its report.
 - Corrects the page-turning direction, the text direction, and text aligned to the wrong side. Paragraphs in the other language keep their own direction.
 - Leaves unclear books alone and lists them for you to check: mixed languages, very little text, manga, and Hebrew stored backwards. In the web app you can choose the direction for most of these yourself.
-- Doesn't mirror indents and margins. In fixed-layout books only the page turning is corrected.
+- Doesn't mirror indents and margins. In fixed-layout books only the page turning and language tag are corrected.
 - EPUB 2 has no official page-turning setting. Many readers use it anyway, but a strict validator may complain.
 
 ## calibre plugin
@@ -32,7 +33,7 @@ EPUB Fixer replaces EPUB Credit Cleaner.
 3. In calibre, open **Preferences → Plugins → Load plugin from file** and choose the ZIP.
 4. Restart calibre.
 
-Needs calibre 5 or later. Version 2.0.0 was tested on calibre 7.6 for Linux.
+Needs calibre 5 or later. Version 2.1.0 was tested on calibre 7.6 for Linux.
 
 - Runs on every EPUB you add. Books already in your library are not touched.
 - Changes only the copy in your library, never the file you added.

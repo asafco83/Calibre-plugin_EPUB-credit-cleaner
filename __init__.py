@@ -269,6 +269,10 @@ OTHER = {'ltr': 'rtl', 'rtl': 'ltr', 'left': 'right', 'right': 'left'}
 SIDE = {'rtl': 'right', 'ltr': 'left'}
 WAY = {'rtl': 'right to left', 'ltr': 'left to right'}
 RTL_LANG = re.compile(r'(he|iw|yi|ar|fa|ur|ps|sd|ug|ckb|dv|syr|heb|ara|fas|per|urd|yid)\b', re.I)
+HEB_LANG = re.compile(r'(he|iw|yi|heb|yid|lad|arc)\b', re.I)
+LANG_ATTRS = ('lang', '{http://www.w3.org/XML/1998/namespace}lang')
+HEBREW_WORDS = {'של', 'את', 'לא', 'על', 'הוא', 'היא'}
+YIDDISH_WORDS = {'און', 'איז', 'דער', 'האט', 'מיט', 'נישט'}
 
 
 def decode(raw):
@@ -580,15 +584,33 @@ def fix_direction(src, dest):
                 issues.append(f'{n} of {plural(shown, "page")} ran {WAY[OTHER[w]]}' + (' although the page is in the other language' if w == back else ''))
         if align:
             issues.append(f'text was aligned to the {SIDE[back]}')
+        # Hebrew text tagged as another language is retagged. Other scripts are shared by several languages, so those are only reported.
+        heb = sum(len(re.findall('[\u05d0-\u05ea\u05ef-\u05f2\ufb1d\ufb1f-\ufb4f]', p.text)) for p in pages if p.read)
+        words = re.findall('[\u05d0-\u05ea]+', re.sub('[\u0591-\u05c7]', '', ' '.join(p.text for p in pages)))
+        yiddish = sum(w in YIDDISH_WORDS for w in words) > sum(w in HEBREW_WORDS for w in words)
+        is_heb = way == 'rtl' and heb >= .9 * r and not yiddish
+        right_tag, tags, page_tags = HEB_LANG if is_heb else RTL_LANG, [], []
+        for b in books:
+            found = [e for e in find_all(b[1], 'language') if e.text and e.text.strip()]
+            if found and not any(bool(right_tag.match(e.text.strip())) == (way == 'rtl') for e in found):
+                tags.append((b, found[0]))
+        if is_heb:
+            for p in pages:
+                if p.n[0] > p.n[1]:
+                    page_tags += [(p, el, k) for el in (p.root, p.body) for k in LANG_ATTRS
+                                  if (el.get(k) or '').strip() and not HEB_LANG.match(el.get(k).strip())]
+        if tags or page_tags:
+            lang = (tags[0][1].text if tags else page_tags[0][1].get(page_tags[0][2])).strip()
+            if is_heb:
+                issues.append(f'Hebrew text was tagged as "{lang}"')
+            else:
+                notes.append(f'The language tag is "{lang}", which does not match the text. Not changed')
         if not issues:
             return None
         if strays:
             notes.append(f'On {plural(strays, "page")}, a few paragraphs run the other way and were left as they are')
-        lang = next((e.text.strip() for e in find_all(books[0][1], 'language') if e.text and e.text.strip()), '')
-        if lang and bool(RTL_LANG.match(lang)) != (way == 'rtl'):
-            notes.append(f'The language tag is "{lang}", which does not match the text. Not changed')
         if fixed_layout:
-            notes.append('Fixed-layout book, so only the page turning was changed')
+            notes.append('Fixed-layout book, so its page layout was not changed')
 
         # Fix stylesheets: change a rule only if it mostly governs text of the book's own direction.
         bad_letters = sum(p.n[D] for p in live if p.bad and p.way == way)
@@ -612,6 +634,12 @@ def fix_direction(src, dest):
                 else:
                     el.text = new
                     next(p for p in pages if p.name == key.split('#')[0]).dirty = True
+
+        for p, el, k in page_tags:
+            el.set(k, 'he')
+            p.dirty = True
+        if fixed_layout:
+            changed.update({p.name: p.output() for p in pages if p.dirty})
 
         # Fix pages, then look at each one again and correct whatever the stylesheet still overrides.
         left = 0
@@ -673,10 +701,14 @@ def fix_direction(src, dest):
         for _, m in modes:
             m.set('content', 'horizontal-rl' if way == 'rtl' else 'horizontal-lr')
         for b in books:
-            if b in turn or any(o is b for o, _ in modes):
+            if is_heb:
+                for o, tag in tags:
+                    if o is b:
+                        tag.text = 'he'
+            if b in turn or any(o is b for o, _ in modes) or (is_heb and any(o is b for o, _ in tags)):
                 changed[b[0]] = to_bytes(b[1])
         write_epub(z, dest, changed)
-    return f'Direction corrected to {WAY[way]}: ' + '; '.join(issues) + ''.join('. ' + n for n in notes)
+    return f'{WAY[way].capitalize().replace(" ", "-")} book. Fixed: ' + '; '.join(issues) + ''.join('. ' + n for n in notes)
 
 
 # ---------- Report ----------
@@ -711,7 +743,7 @@ class EpubFixer(FileTypePlugin):
     name = 'EPUB Fixer'
     description = 'Removes tagger credit pages (intro.xhtml and nav.xhtml) and corrects the text direction of EPUB books as you add them'
     author = 'Personal plugin'
-    version = (2, 0, 0)
+    version = (2, 1, 0)
     supported_platforms = ['windows', 'osx', 'linux']
     minimum_calibre_version = (5, 0, 0)
     file_types = {'epub'}
@@ -778,7 +810,8 @@ class EpubFixer(FileTypePlugin):
                 pass
             view.setPlainText(report())
         clear.clicked.connect(do_clear)
-        for x in (w.direction, note('Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right.'),
+        for x in (w.direction, note('Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right. '
+                                    'Hebrew books tagged as another language are retagged.'),
                   w.skip, note('Applies to removing credit pages only. In most books nav.xhtml is just the normal table of contents, '
                                'so leave this ticked to keep it.'),
                   QLabel('Report'), view, clear):

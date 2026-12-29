@@ -58,7 +58,7 @@ li label{grid-column:1/-1;align-items:center;flex-wrap:wrap;font-size:14px}
 </header>
 <main>
 <div id="opts">
-<label><input type="checkbox" id="autoDir" checked><span>Autofix direction<small>Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right.</small></span></label>
+<label><input type="checkbox" id="autoDir" checked><span>Autofix direction<small>Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right. Hebrew books tagged as another language are retagged.</small></span></label>
 <label><input type="checkbox" id="onlyTagged" checked><span>Skip books that have no <code>intro.xhtml</code><small>Applies to removing credit pages only. In most books <code>nav.xhtml</code> is just the table of contents, so keep this ticked to leave it alone.</small></span></label>
 <label><input type="checkbox" id="copyAll"><span>Also save the books that needed no fixing<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
 </div>
@@ -253,6 +253,7 @@ const CJK=/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul
 const hits=(s,r)=>(s.match(r)||[]).length;
 const letters=s=>{const rtl=hits(s,RTL),cjk=hits(s,CJK);return {rtl,cjk,ltr:hits(s,/\p{L}/gu)-rtl-cjk}};
 const flip=d=>d==='rtl'?'ltr':'rtl',SIDE={rtl:'right',ltr:'left'},NAME={rtl:'right to left',ltr:'left to right'};
+const RTL_LANG=/^(he|iw|yi|ar|fa|ur|ps|sd|ug|ckb|dv|syr|heb|ara|fas|per|urd|yid)\b/i,HEB_LANG=/^(he|iw|yi|heb|yid|lad|arc)\b/i;
 const BLOCK='p,h1,h2,h3,h4,h5,h6,li,dt,dd,td,th,caption,figcaption,blockquote,pre,div,section,article,aside,header,footer,main,nav,figure,address,center,body';
 
 /* Where a stylesheet sets a direction or a left/right alignment. Offsets point into the original text. */
@@ -386,9 +387,16 @@ async function fixDirection(buf,{force='',apply=true}={}){
   for(const T of [D,O]){const n=bad.filter(p=>p.T===T).length;if(n)issues.push(`${n} of ${plural(withText,'page')} ran ${NAME[flip(T)]}${T===O?' although the page is in the other language':''}`)}
   if(align)issues.push(`text was aligned to the ${SIDE[O]}`);
   if(strays)info.push(`On ${plural(strays,'page')}, a few paragraphs run the other way. That is often deliberate, so they were left as they are`);
-  const lang=all(books[0].o,'language')[0]?.textContent.trim()||'';
-  if(lang&&/^(he|iw|yi|ar|fa|ur|ps|sd|ug|ckb|dv|syr|heb|ara|fas|per|urd|yid)\b/i.test(lang)!==(D==='rtl'))info.push(`The book’s language tag is “${lang}”, which doesn’t match its text. Not changed`);
-  if(fixed&&issues.length)info.push('Fixed-layout book, so only the page turning is changed');
+  /* Hebrew text tagged as another language is retagged. Other scripts are shared by several languages, so those are only reported. */
+  const heb=hits(pages.map(p=>p.read?p.text:'').join(' '),/(?=\p{L})\p{Script=Hebrew}/gu),plain=pages.map(p=>p.text.replace(/\p{M}/gu,'')).join(' ');
+  const said=re=>[...plain.matchAll(/[א-ת]+/g)].filter(m=>re.test(m[0])).length;
+  const yiddish=said(/^(און|איז|דער|האט|מיט|נישט)$/)>said(/^(של|את|לא|על|הוא|היא)$/);
+  const isHeb=D==='rtl'&&heb>=.9*sum.rtl&&sum.rtl>sum.ltr&&!yiddish;
+  const tags=books.flatMap(b=>{const t=all(b.o,'language').filter(e=>e.textContent.trim());return t.length&&!t.some(e=>(isHeb?HEB_LANG:RTL_LANG).test(e.textContent.trim())===(D==='rtl'))?[t[0]]:[]});
+  const pageTags=isHeb?pages.filter(p=>p.n.rtl>p.n.ltr).flatMap(p=>[p.doc.documentElement,p.body].flatMap(el=>[...el.attributes].filter(a=>/^(xml:)?lang$/i.test(a.name)&&a.value.trim()&&!HEB_LANG.test(a.value.trim())).map(a=>({p,a})))):[];
+  if(isHeb&&(tags.length||pageTags.length))issues.push(`Hebrew text was tagged as “${(tags[0]?.textContent??pageTags[0].a.value).trim()}”`);
+  else if(tags.length)info.push(`The book’s language tag is “${tags[0].textContent.trim()}”, which doesn’t match its text. Not changed`);
+  if(fixed&&issues.length)info.push('Fixed-layout book, so its page layout is not changed');
   const res={dir:D,issues,info:info.join('. ')};
   if(!issues.length)return {...res,state:'ok'};
   if(!apply)return {...res,state:'needs'};
@@ -410,6 +418,8 @@ async function fixDirection(buf,{force='',apply=true}={}){
     for(const m of [...s.marks].reverse())if(m.wrong>m.right&&(m.prop==='text-align'||m.wrong>=.1*badLetters))css=css.slice(0,m.a)+OTHER[m.val]+css.slice(m.b);
     if(css!==s.css)s.now=css;
   }
+  for(const {p,a} of pageTags){a.value='he';p.dirty=true}
+  if(fixed)for(const p of pages)if(p.dirty)await setText(p.e,serial(p.doc));
   /* Fix pages, then look at each one again and correct whatever the stylesheet still overrides. */
   let left=0;
   for(const p of live){
@@ -447,7 +457,8 @@ async function fixDirection(buf,{force='',apply=true}={}){
   for(const s of sheets.values())if(s.e&&s.now!=null)await setText(s.e,s.now);
   for(const m of modes)m.setAttribute('content',D==='rtl'?'horizontal-rl':'horizontal-lr');
   for(const b of turn)b.spine.setAttribute('page-progression-direction',D);
-  for(const b of books)if(turn.includes(b)||modes.some(m=>m.ownerDocument===b.o))await setText(b.e,serial(b.o));
+  if(isHeb)for(const t of tags)t.textContent='he';
+  for(const b of books)if(turn.includes(b)||isHeb&&tags.some(t=>t.ownerDocument===b.o)||modes.some(m=>m.ownerDocument===b.o))await setText(b.e,serial(b.o));
   const mi=es.findIndex(e=>e.name==='mimetype');
   if(mi>=0){const [m]=es.splice(mi,1);if(m.method){m.data=await bytes(m);m.method=0}es.unshift(m)}
   return {...res,state:'fixed',blob:writeZip(es),warn:left?plural(left,'paragraph')+' could not be corrected. Look through this book.':''};
@@ -472,7 +483,7 @@ async function fixEpub(buf,{onlyTagged,direction,force,apply}){
     if(r.state==='check')check=true;
     canForce=!!r.canForce;
     if(r.dir)info.push(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
-    if(r.issues?.length)info.push((apply?'Direction fixed: ':'Wrong direction: ')+r.issues.join('; '));
+    if(r.issues?.length)info.push((apply?'Fixed: ':'Found: ')+r.issues.join('; '));
     if(r.info)info.push(r.info);
     if(r.warn)warn.push(r.warn);
   }catch(e){failed(e)}
