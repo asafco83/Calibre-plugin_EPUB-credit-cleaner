@@ -47,7 +47,7 @@ li.cleaned i{color:var(--good)}li.failed i,.warn{color:var(--bad)}
 <body>
 <header>
 <h1>EPUB credit cleaner</h1>
-<p><span>Removes <code>intro.xhtml</code> and <code>nav.xhtml</code> from every book you add, and saves clean copies under the same filenames. The chapter menu keeps working. Your originals are never changed, and nothing leaves this computer.</span></p>
+<p><span>Removes <code>intro.xhtml</code> and <code>nav.xhtml</code> from tagged books, and saves clean copies under the same filenames. The chapter menu keeps working. Your originals are never changed, and nothing leaves this computer.</span></p>
 <div id="drop">
 <p>Drop EPUB files or folders here</p>
 <div class="row"><button id="pickFiles">Choose files</button><button id="pickFolder">Choose a folder</button></div>
@@ -56,7 +56,7 @@ li.cleaned i{color:var(--good)}li.failed i,.warn{color:var(--bad)}
 </header>
 <main>
 <div id="opts">
-<label><input type="checkbox" id="onlyTagged"><span>Skip books that have no <code>intro.xhtml</code><small>Many ordinary books contain a <code>nav.xhtml</code> that is just their table of contents. Tick this to leave those alone.</small></span></label>
+<label><input type="checkbox" id="onlyTagged" checked><span>Skip books that have no <code>intro.xhtml</code><small>Many ordinary books contain a <code>nav.xhtml</code> that is just their table of contents. Keep this ticked to leave those alone.</small></span></label>
 <label><input type="checkbox" id="copyAll"><span>Also save the books that needed no cleaning<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
 </div>
 <div class="row"><button class="main" id="toFolder" disabled>Clean and save to a folder</button><button id="toZip" disabled>Clean and download as ZIP</button><button id="clear" disabled>Clear list</button></div>

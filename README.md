@@ -32,7 +32,7 @@ Clean a batch of EPUBs in your browser, without calibre: **[open the web app](ht
 - Add files or a whole folder. Clean copies are saved with the same filenames, along with a report of what was cleaned.
 - Everything runs on your computer. Your books are not uploaded.
 - Use Chrome or Edge to save straight to a folder. Other browsers can download a ZIP.
-- Unlike the plugin, it also processes books that only have `nav.xhtml`, unless you tick "Skip books that have no intro.xhtml".
+- Like the plugin, it skips books that have no `intro.xhtml` by default. Untick that option to also process books that only have `nav.xhtml`.
 
 It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline.
 
