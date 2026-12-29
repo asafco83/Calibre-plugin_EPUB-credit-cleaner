@@ -46,7 +46,7 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 
 - Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. **Check only** shows what is wrong without saving anything.
 - Everything runs on your computer. Your books are not uploaded.
-- Use Chrome or Edge to save straight to a folder. Other browsers can download a ZIP.
+- **Fix and download** saves each fixed book as a normal download, one after the other. The first time, your browser may ask to allow multiple downloads. You can also download them all as one ZIP.
 - Options: **Autofix direction** (on), **Skip books that have no `intro.xhtml`** (on), **Also save the books that needed no fixing** (off).
 
 It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline.

@@ -62,7 +62,7 @@ li label{grid-column:1/-1;align-items:center;flex-wrap:wrap;font-size:14px}
 <label><input type="checkbox" id="onlyTagged" checked><span>Skip books that have no <code>intro.xhtml</code><small>Applies to removing credit pages only. In most books <code>nav.xhtml</code> is just the table of contents, so keep this ticked to leave it alone.</small></span></label>
 <label><input type="checkbox" id="copyAll"><span>Also save the books that needed no fixing<small>Unchanged copies, so the output holds your whole batch.</small></span></label>
 </div>
-<div class="row"><button class="main" id="toFolder" disabled>Fix and save to a folder</button><button id="toZip" disabled>Fix and download as ZIP</button><button id="check" disabled>Check only</button><button id="clear" disabled>Clear list</button></div>
+<div class="row"><button class="main" id="toFiles" disabled>Fix and download</button><button id="toZip" disabled>Fix and download as ZIP</button><button id="check" disabled>Check only</button><button id="clear" disabled>Clear list</button></div>
 <p class="soft" id="hint" style="margin-top:10px"></p>
 <section id="report" hidden aria-live="polite"><h2 id="sum"></h2><p id="sub"></p><progress id="bar" max="1" value="0"></progress><button id="saveReport" hidden>Download report</button></section>
 <ul id="list"></ul>
@@ -481,7 +481,7 @@ async function fixEpub(buf,{onlyTagged,direction,force,apply}){
 }
 
 /* ---------- Page ---------- */
-const $=id=>document.getElementById(id),canFolder='showDirectoryPicker' in window;
+const $=id=>document.getElementById(id);
 let queue=[],busy=false,reportText='';
 const LABEL={waiting:'Waiting',working:'Working…',fixed:'Fixed',needs:'Needs fixing',ok:'Already right',check:'Please check',failed:'Failed'};
 const row=q=>{
@@ -498,9 +498,9 @@ const row=q=>{
   }
   return li;
 };
-const buttons=()=>{const off=busy||!queue.length;$('toFolder').disabled=off||!canFolder;for(const i of ['toZip','check','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','onlyTagged','copyAll'])$(i).disabled=busy;
+const buttons=()=>{const off=busy||!queue.length;for(const i of ['toFiles','toZip','check','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','onlyTagged','copyAll'])$(i).disabled=busy;
   for(const s of document.querySelectorAll('#list select'))s.disabled=busy;
-  $('hint').textContent=(queue.length?queue.length+' book'+(queue.length>1?'s':'')+' in the list. ':'No books added yet. ')+(canFolder?'Each run saves into its own new “Fixed EPUBs” subfolder. If the browser refuses a folder such as Downloads, choose or create a folder inside it.':'To save straight to a folder, open this page in Chrome or Edge.')};
+  $('hint').textContent=(queue.length?queue.length+' book'+(queue.length>1?'s':'')+' in the list. ':'No books added yet. ')+'Fixed books download one after the other. If the browser asks to download multiple files, choose Allow.'};
 const hide=()=>{$('report').hidden=true;reportText=''};
 function add(files){
   if(busy)return;hide();
@@ -518,19 +518,16 @@ async function walk(h,path,out){
 }
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
-const put=async(d,name,data)=>{const h=await d.getFileHandle(name,{create:true}),w=await h.createWritable();try{await w.write(data);await w.close()}catch(e){try{await w.abort()}catch{}throw e}
-  if(h.name!==name)throw Error('The browser changed the filename')};
 
-async function run(root,apply=true){
+async function run(mode){
   busy=true;buttons();
-  const when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,onlyTagged:$('onlyTagged').checked};
-  let out,zip=[],zipSize=0,part=1,fatal='';
+  const apply=mode!=='check',when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,onlyTagged:$('onlyTagged').checked};
+  let saved=0,zip=[],zipSize=0,part=1,fatal='';
   const used=new Map(),n=queue.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
   $('report').hidden=false;$('bar').hidden=false;$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
   for(const q of queue){q.state='waiting';q.info=q.excerpt=q.warn='';q.canForce=false;row(q)}
   try{
-    if(root)out=await root.getDirectoryHandle(label,{create:true});
     let i=0;
     for(const q of queue){
       $('sum').textContent=`${apply?'Fixing':'Checking'} ${i+1} of ${n}`;q.state='working';row(q);
@@ -538,9 +535,12 @@ async function run(root,apply=true){
         const r=await fixEpub(await q.file.arrayBuffer(),{...opt,force:q.force||''});
         const data=r.blob||(apply&&copyAll?q.file:null);let sub='';
         if(data){
-          const k=q.file.name.toLowerCase(),c=(used.get(k)||0)+1;used.set(k,c);if(c>1)sub='Same name '+c;
-          if(out)await put(sub?await out.getDirectoryHandle(sub,{create:true}):out,q.file.name,data);
-          else{
+          if(mode==='files'){
+            /* Browsers drop downloads that start too close together. */
+            if(saved++)await new Promise(r=>setTimeout(r,400));
+            download(data,q.file.name);
+          }else{
+            const k=q.file.name.toLowerCase(),c=(used.get(k)||0)+1;used.set(k,c);if(c>1)sub='Same name '+c;
             if(zipSize+data.size>3.5e9)flush();
             let crc=0;for(let o=0;o<data.size;o+=16777216)crc=crc32(new Uint8Array(await data.slice(o,o+16777216).arrayBuffer()),crc);
             const e=newEntry((sub?sub+'/':'')+q.file.name);
@@ -562,9 +562,9 @@ async function run(root,apply=true){
   reportText=['EPUB Fixer report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec(apply?'FIXED':'NEEDS FIXING',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
   let where='';
   const rep=new Blob(['\uFEFF'+reportText],{type:'text/plain'});
-  if(out&&!fatal){where=`Saved in “${label}” inside “${root.name}”, with a report.`;try{await put(out,'fixer-report.txt',rep)}catch{where=where.replace(', with a report','')}}
-  else if(!apply)where='Nothing was saved. Use one of the Fix buttons to save corrected copies.';
-  else if(!root){
+  if(!apply)where='Nothing was saved. Use one of the Fix buttons to save corrected copies.';
+  else if(mode==='files')where=saved?`${saved===1?'1 book was':saved+' books were'} sent to your downloads.`:'There was nothing to save.';
+  else{
     if(zip.length){const e=newEntry('fixer-report.txt'),b=new Uint8Array(await rep.arrayBuffer());Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true);where='The ZIP is in your downloads, with a report inside.'}
     else where='There was nothing to save.';
   }
@@ -583,9 +583,9 @@ addEventListener('drop',async e=>{
   try{for(const h of hs)await walk(h,'',out)}catch(x){$('hint').textContent='Some dropped files could not be read: '+x.message}
   add(out);
 });
-$('toFolder').onclick=async()=>{let d;try{d=await showDirectoryPicker({mode:'readwrite',id:'epub-out'})}catch(e){if(e.name!=='AbortError')$('hint').textContent='Could not open that folder: '+e.message;return}run(d)};
-$('toZip').onclick=()=>run(null);
-$('check').onclick=()=>run(null,false);
+$('toFiles').onclick=()=>run('files');
+$('toZip').onclick=()=>run('zip');
+$('check').onclick=()=>run('check');
 $('clear').onclick=()=>{queue=[];$('list').replaceChildren();hide();buttons()};
 $('saveReport').onclick=()=>download(new Blob(['\uFEFF'+reportText],{type:'text/plain'}),'fixer-report.txt');
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});
