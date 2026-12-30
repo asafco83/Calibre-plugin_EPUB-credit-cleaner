@@ -13,7 +13,7 @@ EPUB Fixer replaces EPUB Credit Cleaner.
 
 **Credit pages**
 
-- Skips books that have no `intro.xhtml` (default). In most books `nav.xhtml` is just the normal table of contents. This setting doesn't affect the direction fix.
+- On by default. Works on books that have an `intro.xhtml`. Other books keep their `nav.xhtml`, which is usually their real table of contents.
 - Keeps the chapter menu working. When `nav.xhtml` is removed, its chapter list is kept in a hidden `toc.xhtml`, without the credit link.
 - Watches for an `intro.xhtml` of more than 600 characters, because that may be the book's own introduction. The plugin leaves it in place and lists the book for you to check. The web app removes it and shows a warning.
 
@@ -28,12 +28,12 @@ EPUB Fixer replaces EPUB Credit Cleaner.
 
 ## calibre plugin
 
-1. If you have **EPUB Credit Cleaner**, remove it first in **Preferences → Plugins**. Its "Skip books" setting carries over.
+1. If you have **EPUB Credit Cleaner**, remove it first in **Preferences → Plugins**.
 2. Download [`EPUB Fixer.zip`](EPUB%20Fixer.zip) from this repo. Don't unzip it, and don't use GitHub's **Code → Download ZIP**, which packs the files differently.
 3. In calibre, open **Preferences → Plugins → Load plugin from file** and choose the ZIP.
 4. Restart calibre.
 
-Needs calibre 5 or later. Version 2.1.0 was tested on calibre 7.6 for Linux.
+Needs calibre 5 or later. Version 2.2.0 was tested on calibre 7.6 for Linux.
 
 - Runs on every EPUB you add. Books already in your library are not touched.
 - Changes only the copy in your library, never the file you added.
@@ -48,7 +48,7 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 - Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. **Check only** shows what is wrong without saving anything.
 - Everything runs on your computer. Your books are not uploaded.
 - **Fix and download** saves each fixed book as a normal download, one after the other. The first time, your browser may ask to allow multiple downloads. You can also download them all as one ZIP.
-- Options: **Autofix direction** (on), **Skip books that have no `intro.xhtml`** (on), **Also save the books that needed no fixing** (off).
+- Options: **Autofix direction** (on), **Remove credit pages and nav** (on), **Also save the books that needed no fixing** (off).
 
 It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline. (`icon-180.png` is only the iPhone home-screen icon.)
 

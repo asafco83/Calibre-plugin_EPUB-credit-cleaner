@@ -17,8 +17,7 @@ LOG = os.path.join(config_dir, 'plugins', 'epub_fixer_log.tsv')
 
 prefs = JSONConfig('plugins/epub_fixer')
 prefs.defaults['fix_direction'] = True
-# Keep the choice made in EPUB Credit Cleaner, the earlier version of this plugin.
-prefs.defaults['skip_without_intro'] = JSONConfig('plugins/epub_credit_cleaner').get('skip_without_intro', True)
+prefs.defaults['remove_credits'] = True
 
 
 class Skip(Exception):
@@ -143,14 +142,14 @@ def write_epub(z, dest, changed, gone=(), added=None, edit=None):
 
 
 # ---------- Remove the credit pages of one book ----------
-def clean_epub(src, dest, nav_only=False):
+def clean_epub(src, dest):
     """Write a cleaned copy to dest and return (removed names, removed intro text).
     Returns None if the book needs nothing. Raises Skip if it should be left alone."""
     with zipfile.ZipFile(src) as z:
         infos = z.infolist()
         gone = {i.filename for i in infos if TARGET.search(i.filename)}
         intros = [n for n in gone if INTRO.search(n)]
-        if not gone or not (intros or nav_only):
+        if not intros:
             return None
         names = {i.filename for i in infos}
 
@@ -743,7 +742,7 @@ class EpubFixer(FileTypePlugin):
     name = 'EPUB Fixer'
     description = 'Removes tagger credit pages (intro.xhtml and nav.xhtml) and corrects the text direction of EPUB books as you add them'
     author = 'Personal plugin'
-    version = (2, 1, 0)
+    version = (2, 2, 0)
     supported_platforms = ['windows', 'osx', 'linux']
     minimum_calibre_version = (5, 0, 0)
     file_types = {'epub'}
@@ -755,13 +754,13 @@ class EpubFixer(FileTypePlugin):
         path, done, unclear, errors = path_to_ebook, [], [], []
 
         def credits(src, dest):
-            result = clean_epub(src, dest, nav_only=not prefs['skip_without_intro'])
+            result = clean_epub(src, dest)
             if result:
                 removed, excerpt = result
                 return 'Removed ' + ' and '.join(removed) + (f'. Intro text: {excerpt}' if excerpt else '')
 
         # The two steps are independent: if one cannot be done, the other still is.
-        for step in [credits] + ([fix_direction] if prefs['fix_direction'] else []):
+        for step in ([credits] if prefs['remove_credits'] else []) + ([fix_direction] if prefs['fix_direction'] else []):
             try:
                 out = self.temporary_file('.epub')
                 out.close()
@@ -796,8 +795,8 @@ class EpubFixer(FileTypePlugin):
             return label
         w.direction = QCheckBox('Autofix direction')
         w.direction.setChecked(prefs['fix_direction'])
-        w.skip = QCheckBox('Skip books that have no intro.xhtml')
-        w.skip.setChecked(prefs['skip_without_intro'])
+        w.credits = QCheckBox('Remove credit pages and nav')
+        w.credits.setChecked(prefs['remove_credits'])
         view = QPlainTextEdit(report())
         view.setReadOnly(True)
         view.setMinimumSize(560, 300)
@@ -812,12 +811,12 @@ class EpubFixer(FileTypePlugin):
         clear.clicked.connect(do_clear)
         for x in (w.direction, note('Corrects text, alignment and page turning that run the wrong way, such as Hebrew books set left to right. '
                                     'Hebrew books tagged as another language are retagged.'),
-                  w.skip, note('Applies to removing credit pages only. In most books nav.xhtml is just the normal table of contents, '
-                               'so leave this ticked to keep it.'),
+                  w.credits, note('Works on books that have an intro.xhtml. Other books keep their nav.xhtml, '
+                                  'which is usually their real table of contents.'),
                   QLabel('Report'), view, clear):
             layout.addWidget(x)
         return w
 
     def save_settings(self, w):
         prefs['fix_direction'] = w.direction.isChecked()
-        prefs['skip_without_intro'] = w.skip.isChecked()
+        prefs['remove_credits'] = w.credits.isChecked()

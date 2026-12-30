@@ -161,7 +161,7 @@ li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.st{grid-column:2;grid-
 <aside>
 <h2>Settings</h2>
 <label class="opt"><b>Autofix direction</b><input type="checkbox" role="switch" id="autoDir" checked><small>Corrects text, alignment and page turning that run the wrong way. Hebrew books tagged as another language are retagged.</small></label>
-<label class="opt"><b>Skip books that have no intro.xhtml</b><input type="checkbox" role="switch" id="onlyTagged" checked><small>Applies to removing credit pages only. In most books nav.xhtml is just the table of contents.</small></label>
+<label class="opt"><b>Remove credit pages and nav</b><input type="checkbox" role="switch" id="credits" checked><small>Works on books that have an intro.xhtml. Other books keep their nav.xhtml, which is usually their real table of contents.</small></label>
 <label class="opt"><b>Also save the books that needed no fixing</b><input type="checkbox" role="switch" id="copyAll"><small>Unchanged copies, so the output holds your whole batch.</small></label>
 <div class="go"><button class="btn main" id="toFiles" disabled>Fix and download</button><div class="two"><button class="btn" id="toZip" disabled>Download as ZIP</button><button class="btn" id="check" disabled>Check only</button></div></div>
 <p id="hint"></p>
@@ -286,12 +286,12 @@ function pruneNcx(d,file,gone){
 
 /* ---------- Remove the credit pages of one book ---------- */
 const isTarget=p=>/^(nav|intro)\.xhtml$/i.test(base(p)),isIntro=p=>/^intro\.xhtml$/i.test(base(p));
-async function cleanEpub(buf,{onlyTagged=false}={}){
+async function cleanEpub(buf){
   let es=readZip(buf);
   const hit=es.filter(e=>isTarget(e.name));
   const get=n=>es.find(e=>e.name===n);
   const cont=get('META-INF/container.xml');if(!cont)throw Error('Not a valid EPUB (no container.xml)');
-  if(!hit.length||onlyTagged&&!hit.some(e=>isIntro(e.name)))return {changed:false,note:hit.length?'Has nav.xhtml only, skipped':'Neither file found'};
+  if(!hit.some(e=>isIntro(e.name)))return {changed:false,note:'No credit pages found'};
   const ee=get('META-INF/encryption.xml');
   if(ee){const locked=new Set(all(parse(await text(ee),'encryption.xml'),'CipherReference').map(c=>resolve('',c.getAttribute('URI'))));
     if(es.some(e=>locked.has(e.name)&&/\.(x?html?|opf|ncx)$/i.test(e.name)))throw Error('This book is copy-protected (DRM), so it can’t be edited')}
@@ -577,11 +577,11 @@ async function fixDirection(buf,{force='',apply=true}={}){
 }
 
 /* ---------- Both steps. If one can't be done, the other still is. ---------- */
-async function fixEpub(buf,{onlyTagged,direction,force,apply}){
+async function fixEpub(buf,{credits,direction,force,apply}){
   const info=[],warn=[],errors=[];let blob=null,wrong=false,check=false,canForce=false,excerpt='';
   const failed=e=>{const m=e.message||String(e);if(!errors.includes(m))errors.push(m)};
-  try{
-    const r=await cleanEpub(buf,{onlyTagged});
+  if(credits)try{
+    const r=await cleanEpub(buf);
     if(r.changed){
       blob=r.blob;wrong=true;excerpt=r.excerpt;buf=await blob.arrayBuffer();
       info.push((apply?'Removed ':'Has credit pages: ')+r.removed.join(' and '),...r.notes);
@@ -666,9 +666,9 @@ async function peek(){
   }
   peeking=false;
 }
-const buttons=()=>{const off=busy||!queue.length;for(const i of ['toFiles','toZip','check','clear'])$(i).disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','onlyTagged','copyAll'])$(i).disabled=busy;
+const buttons=()=>{const off=busy||!queue.length,none=!$('autoDir').checked&&!$('credits').checked;for(const i of ['toFiles','toZip','check'])$(i).disabled=off||none;$('clear').disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','credits','copyAll'])$(i).disabled=busy;
   for(const s of document.querySelectorAll('#list select'))s.disabled=busy;
-  const n=queue.length;$('hint').textContent=n?'Fixed books download one after the other. If the browser asks to download multiple files, choose Allow.':'Add books to begin.';
+  const n=queue.length;$('hint').textContent=none?'Turn on at least one fix.':n?'Fixed books download one after the other. If the browser asks to download multiple files, choose Allow.':'Add books to begin.';
   document.body.classList.toggle('busyish',!!n);$('empty').hidden=!!n;$('clear').hidden=!n;
   if(!n)$('sum').textContent='What it puts right';else if(!reportText&&!busy)$('sum').textContent=n+(n===1?' book':' books')+' ready'};
 const hide=()=>{for(const i of ['sub','bar','tabs','saveReport'])$(i).hidden=true;reportText='';show='';for(const q of queue)q.li.hidden=false};
@@ -691,7 +691,7 @@ function download(blob,name){const a=document.createElement('a');a.href=URL.crea
 
 async function run(mode){
   busy=true;buttons();
-  const apply=mode!=='check',when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,onlyTagged:$('onlyTagged').checked};
+  const apply=mode!=='check',when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,credits:$('credits').checked};
   let saved=0,zip=[],zipSize=0,part=1,fatal='';
   const used=new Map(),n=queue.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
@@ -758,6 +758,7 @@ addEventListener('drop',async e=>{
   add(out);
 });
 $('toFiles').onclick=()=>run('files');
+for(const i of ['autoDir','credits'])$(i).onchange=()=>buttons();
 $('toZip').onclick=()=>run('zip');
 $('check').onclick=()=>run('check');
 $('clear').onclick=()=>{queue=[];$('list').replaceChildren();hide();buttons();scrollTo({top:0})};
