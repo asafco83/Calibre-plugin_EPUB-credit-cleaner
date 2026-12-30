@@ -50,7 +50,7 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 - **Fix and download** saves each fixed book as a normal download, one after the other. The first time, your browser may ask to allow multiple downloads. You can also download them all as one ZIP.
 - Options: **Autofix direction** (on), **Skip books that have no `intro.xhtml`** (on), **Also save the books that needed no fixing** (off).
 
-It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline.
+It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline. (`icon-180.png` is only the iPhone home-screen icon.)
 
 ## Build
 
