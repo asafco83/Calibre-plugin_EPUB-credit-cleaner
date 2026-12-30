@@ -1,4 +1,4 @@
-# EPUB Fixer
+# FixMyEPUB
 
 Cleans up EPUB books in two ways:
 
@@ -7,7 +7,7 @@ Cleans up EPUB books in two ways:
 
 Use it as a **calibre plugin**, which fixes books as you add them to your library, or as a **[web app](https://fixmyepub.web.app/)**, which fixes a batch of files in your browser.
 
-EPUB Fixer replaces EPUB Credit Cleaner.
+It was previously called EPUB Fixer, and before that EPUB Credit Cleaner.
 
 ## What it does
 
@@ -28,20 +28,20 @@ EPUB Fixer replaces EPUB Credit Cleaner.
 
 ## calibre plugin
 
-1. If you have **EPUB Credit Cleaner**, remove it first in **Preferences → Plugins**.
-2. Download [`EPUB Fixer.zip`](EPUB%20Fixer.zip) from this repo. Don't unzip it, and don't use GitHub's **Code → Download ZIP**, which packs the files differently.
+1. If you have **EPUB Fixer** or **EPUB Credit Cleaner**, remove it first in **Preferences → Plugins**. Your EPUB Fixer settings carry over.
+2. Download [`FixMyEPUB.zip`](FixMyEPUB.zip) from this repo. Don't unzip it, and don't use GitHub's **Code → Download ZIP**, which packs the files differently.
 3. In calibre, open **Preferences → Plugins → Load plugin from file** and choose the ZIP.
 4. Restart calibre.
 
-Needs calibre 5 or later. Version 2.2.0 was tested on calibre 7.6 for Linux.
+Needs calibre 5 or later. Version 2.3.0 was tested on calibre 7.6 for Linux.
 
 - Runs on every EPUB you add. Books already in your library are not touched.
 - Changes only the copy in your library, never the file you added.
 - Never blocks an import: damaged or copy-protected books are added unchanged.
 
-For the settings and a report of what was fixed, open **Preferences → Plugins**, search for "EPUB Fixer" and click **Customize plugin**.
+For the settings and a report of what was fixed, open **Preferences → Plugins**, search for "FixMyEPUB" and click **Customize plugin**.
 
-## Web app: FixMyEPUB
+## Web app
 
 **[Open the web app](https://fixmyepub.web.app/)**
 
@@ -72,5 +72,5 @@ npx -y firebase-tools deploy --only hosting --project fixmyepub
 The plugin is the single file `__init__.py`. After editing it, put it at the top level of a new ZIP:
 
 ```powershell
-Compress-Archive -Force -Path __init__.py -DestinationPath "EPUB Fixer.zip"
+Compress-Archive -Force -Path __init__.py -DestinationPath FixMyEPUB.zip
 ```

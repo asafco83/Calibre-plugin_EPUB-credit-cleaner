@@ -15,6 +15,7 @@ INTRO = re.compile(r'(?:^|/)intro\.xhtml$', re.I)
 LONG_INTRO = 600  # characters; longer than this is probably the book's own introduction
 LOG = os.path.join(config_dir, 'plugins', 'epub_fixer_log.tsv')
 
+# The file names keep the plugin's old name, EPUB Fixer, so settings and the report carry over.
 prefs = JSONConfig('plugins/epub_fixer')
 prefs.defaults['fix_direction'] = True
 prefs.defaults['remove_credits'] = True
@@ -738,11 +739,11 @@ def report():
     return '\n'.join(lines)
 
 
-class EpubFixer(FileTypePlugin):
-    name = 'EPUB Fixer'
+class FixMyEPUB(FileTypePlugin):
+    name = 'FixMyEPUB'
     description = 'Removes tagger credit pages (intro.xhtml and nav.xhtml) and corrects the text direction of EPUB books as you add them'
     author = 'Personal plugin'
-    version = (2, 2, 0)
+    version = (2, 3, 0)
     supported_platforms = ['windows', 'osx', 'linux']
     minimum_calibre_version = (5, 0, 0)
     file_types = {'epub'}
