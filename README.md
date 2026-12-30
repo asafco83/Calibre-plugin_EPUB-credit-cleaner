@@ -5,7 +5,7 @@ Cleans up EPUB books in two ways:
 - **Credit pages:** removes the pages added by third-party taggers (`intro.xhtml` and `nav.xhtml`), along with every link to them.
 - **Direction:** corrects books whose text or page turning runs the wrong way, such as Hebrew or Arabic books set left to right.
 
-Use it as a **calibre plugin**, which fixes books as you add them to your library, or as a **[web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**, which fixes a batch of files in your browser.
+Use it as a **calibre plugin**, which fixes books as you add them to your library, or as a **[web app](https://fixmyepub.web.app/)**, which fixes a batch of files in your browser.
 
 EPUB Fixer replaces EPUB Credit Cleaner.
 
@@ -43,7 +43,7 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 
 ## Web app: FixMyEPUB
 
-**[Open the web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**
+**[Open the web app](https://fixmyepub.web.app/)**
 
 - Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. **Check only** shows what is wrong without saving anything.
 - Everything runs on your computer. Your books are not uploaded.
