@@ -61,7 +61,7 @@ It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you 
 
 ## Publish the web app
 
-The web app is the `webapp` folder. To publish it to Firebase Hosting, run this in the repository folder:
+The web app is the `webapp` folder. Pushing a change to it on `main` publishes it to Firebase Hosting ([workflow](.github/workflows/deploy-web-app.yml)). To publish by hand instead, run this in the repository folder:
 
 ```
 npx -y firebase-tools deploy --only hosting --project fixmyepub
