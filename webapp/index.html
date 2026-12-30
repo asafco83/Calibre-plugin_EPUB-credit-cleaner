@@ -600,7 +600,7 @@ async function fixDirection(buf,{force='',apply=true,skip=[]}={}){
 
 /* ---------- Both steps. If one can't be done, the other still is. ---------- */
 async function fixEpub(buf,{credits,direction,force,apply,skip=[]}){
-  const info=[],warn=[],errors=[],fixes=[];let credit=null,blob=null,wrong=false,check=false,canForce=false;
+  const info=[],warn=[],errors=[],fixes=[];let credit=null,way='',blob=null,wrong=false,check=false,canForce=false;
   const failed=e=>{const m=e.message||String(e);if(!errors.includes(m))errors.push(m)};
   if(credits)try{
     const r=await cleanEpub(buf);
@@ -617,19 +617,18 @@ async function fixEpub(buf,{credits,direction,force,apply,skip=[]}){
     if(r.state==='fixed'||r.state==='needs')wrong=true;
     if(r.state==='check')check=true;
     canForce=!!r.canForce;
-    const way=r.dir&&(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
+    way=r.dir?(r.dir==='rtl'?'Right-to-left book':'Left-to-right book'):'';
     for(const [tag,re] of KINDS){
       const skipped=skip.includes(tag);
       const t=(r.issues||[]).filter(x=>re.test(x)).map(x=>x[0].toUpperCase()+x.slice(1)+(!apply||skipped?'':tag==='Language tag'?', now “he”':', now corrected'));
-      if(t.length)fixes.push({tag,skipped,text:[...(fixes.length?[]:[way]),...t].join('. ')});
+      if(t.length)fixes.push({tag,skipped,text:t.join('. ')});
     }
-    if(way&&!fixes.length)info.push(credit&&r.state==='ok'?way+', direction already right':way);
     if(r.info)info.push(r.info);
     if(r.warn)warn.push(r.warn);
   }catch(e){failed(e)}
   if(errors.length&&!wrong)throw Error(errors.join('. '));
   if(credit)fixes.push(credit);
-  return {fixes,state:wrong?(apply?'fixed':'needs'):check?'check':'ok',blob:apply?blob:null,info,warn:[...warn,...errors].join(' '),canForce};
+  return {fixes,way,state:wrong?(apply?'fixed':'needs'):check?'check':'ok',blob:apply?blob:null,info,warn:[...warn,...errors].join(' '),canForce};
 }
 
 /* ---------- Page ---------- */
@@ -659,6 +658,7 @@ const row=q=>{
   st.append(warned(q)&&q.state==='fixed'?'Fixed, please check':q.state==='ok'&&q.fixes?.length?'Left as is':LABEL[q.state]);
   li.append(cover,el('b',name),st);
   if(q.title)li.append(el('small',q.file.name));
+  if(q.way)li.append(el('small',q.way));
   if(q.fixes?.length){
     const d=el('dl',null,'fixes');
     for(const x of q.fixes){
@@ -749,10 +749,10 @@ const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.g
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 
 /* ---------- Check books as they are added. Nothing is saved, and books can still be added meanwhile. ---------- */
-const settle=(q,r)=>{q.state=r.state;q.canForce=!!r.canForce;q.facts=r.info;q.info=r.info.filter(Boolean).join('. ');q.fixes=r.fixes;q.warn=r.warn};
-const failed=(q,e)=>{q.state='failed';q.facts=[];q.fixes=[];q.info='';q.warn=e.message||String(e)};
+const settle=(q,r)=>{q.state=r.state;q.canForce=!!r.canForce;q.facts=r.info;q.way=r.way;q.info=r.info.filter(Boolean).join('. ');q.fixes=r.fixes;q.warn=r.warn};
+const failed=(q,e)=>{q.state='failed';q.way='';q.facts=[];q.fixes=[];q.info='';q.warn=e.message||String(e)};
 /* A new version number makes a check that is already under way throw its result away. */
-const reset=(q,soft)=>{q.v=(q.v||0)+1;q.soft=soft;q.state='waiting';q.flagged=false;if(!soft){q.info=q.warn='';q.fixes=[];resort=true}row(q)};
+const reset=(q,soft)=>{q.v=(q.v||0)+1;q.soft=soft;q.state='waiting';q.flagged=false;if(!soft){q.way=q.info=q.warn='';q.fixes=[];resort=true}row(q)};
 /* soft: a choice made on one book. Its row stays where it is, and stays filled in, while it is checked again. */
 let resort=true;
 function rescan(books,soft=false){hold(()=>{
@@ -784,7 +784,7 @@ function summary(apply,where='',fatal='',when=stamp(),sort=true){
   const by=s=>queue.filter(q=>q.state===s),n=queue.length,c=by('fixed'),d=by('needs'),u=by('ok'),k=by('check'),m=[...c,...d].filter(warned).length,f=by('failed');
   const head=apply?`${c.length} of ${n} books fixed`:`${d.length} of ${n} books need${d.length===1?'s':''} fixing`;
   const tail=`${!apply&&c.length?c.length+' fixed, ':''}${u.length} already right, ${k.length+m} to check by hand, ${f.length} failed`;
-  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[...(q.fixes||[]).flatMap(x=>[x.tag+(x.skipped?' (kept as is, your choice)':'')+': '+x.text,x.quote&&'  Text on the credit page: '+x.quote,x.warn&&'  '+x.warn]),q.info,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
+  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[q.way,...(q.fixes||[]).flatMap(x=>[x.tag+(x.skipped?' (kept as is, your choice)':'')+': '+x.text,x.quote&&'  Text on the credit page: '+x.quote,x.warn&&'  '+x.warn]),q.info,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
   reportText=['FixMyEPUB report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec('NEEDS FIXING',d),...sec('FIXED',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
   $('sum').textContent=head;$('sub').textContent=[tail+'.',fatal||where||(d.length&&!c.length?'Nothing has been saved yet.':'')].filter(Boolean).join(' ');
   $('bar').hidden=true;$('sub').hidden=$('saveReport').hidden=false;
