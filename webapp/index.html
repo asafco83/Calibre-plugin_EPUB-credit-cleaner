@@ -6,6 +6,7 @@
 <meta name="viewport" content="width=device-width">
 <meta name="description" content="Fix EPUB books that run the wrong way and remove tagger credit pages, in your browser.">
 <meta name="theme-color" content="#2b4a7e">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns=%22http://www.w3.org/2000/svg%22%20viewBox=%220%200%2064%2064%22%3E%3Crect%20width=%2264%22%20height=%2264%22%20rx=%2214%22%20fill=%22%232b4a7e%22/%3E%3Cpath%20d=%22M39.3%2058Q39.2%2057.4%2038.9%2056.7Q38.5%2055.9%2037.5%2054.8L14.8%2029.5Q13.5%2028.2%2013.2%2026.9Q13%2025.5%2013%2024.6Q13%2022.5%2013.9%2020.6Q14.9%2018.6%2015.7%2017H16.9V17.4Q16.9%2018.3%2017.5%2019Q18%2019.6%2018.8%2020.6L40.2%2044.3Q41.5%2045.6%2042.3%2047.3Q43%2049.1%2043%2051.1Q43%2053%2042.2%2054.7Q41.4%2056.4%2040.5%2058ZM11.8%2057.2V55H13.1Q14.1%2055%2014.2%2054.1Q14.3%2053.2%2013.9%2050.8L13.2%2047.5Q12.8%2045.6%2012.9%2044.1Q12.9%2042.7%2013.7%2041Q14.4%2039.3%2016%2036.8L18.9%2032.3L20.9%2034.7L19.1%2037.6Q18.2%2039.2%2018%2040.5Q17.9%2041.8%2018.4%2042.8L21.8%2048.9Q23.2%2051.5%2023.4%2053.5Q23.6%2055.5%2022.7%2057.2ZM36.5%2041.1%2033.6%2037.9Q33.6%2036.9%2034.2%2035.7Q34.9%2034.6%2035.6%2033.7L37.3%2031.8L39.5%2032.1L38.6%2033.4Q37.6%2035%2037.1%2036.3Q36.7%2037.6%2036.6%2038.8Q36.5%2039.9%2036.5%2041.1ZM42.2%2033.5Q42%2033%2041.7%2032.7Q41.4%2032.5%2040.2%2032.3L36%2031.7Q33.3%2031.3%2032.4%2029.8Q31.5%2028.2%2031.5%2026.1Q31.5%2023%2032.5%2020.6Q33.5%2018.1%2034%2017H35.2V17.9Q35.2%2018.8%2035.6%2019.4Q35.9%2020%2037.3%2020.2L40.7%2020.6Q42.7%2020.9%2043.5%2022.4Q44.2%2024%2044.2%2026.4Q44.2%2027.9%2043.9%2029.7Q43.6%2031.5%2042.8%2033.5Z%22%20fill=%22%23fff%22/%3E%3Cpath%20d=%22M46.500%200h10.500v21l-5.250-4.500-5.250%204.500z%22%20fill=%22%23f4613f%22/%3E%3C/svg%3E">
 <style>
@@ -773,6 +774,15 @@ function demo(dir,move=true){
 $('before').onclick=()=>demo('ltr');$('after').onclick=()=>demo('rtl');
 document.fonts.ready.then(()=>setTimeout(()=>{if($('before').ariaPressed==='true')demo('rtl')},1300));
 buttons();
+/* Installed app: books opened with it from the computer, and the offline copy. */
+window.launchQueue?.setConsumer(async p=>{
+  const out=[];let bad=0;
+  for(const h of p.files||[])try{out.push([await h.getFile(),''])}catch{bad++}
+  while(busy)await new Promise(r=>setTimeout(r,300));
+  if(out.length)add(out);
+  if(bad)$('hint').textContent=bad===1?'One book could not be opened.':bad+' books could not be opened.';
+});
+if('serviceWorker' in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
 }
 </script>
 </body>
