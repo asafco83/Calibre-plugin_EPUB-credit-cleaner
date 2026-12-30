@@ -75,11 +75,19 @@ body.busyish .book{display:block;margin-top:24px;padding:8px}
 body.busyish .leaf{min-height:0;background-image:none;border-radius:5px;box-shadow:none;flex-direction:row;align-items:center;justify-content:space-between;flex-wrap:wrap;padding:18px 24px}
 body.busyish #drop{padding:8px}body.busyish .zone{flex-direction:row;flex-wrap:wrap;justify-content:space-between;text-align:start;padding:12px 20px;gap:10px 18px}
 body.busyish .fly{width:62px;height:43px}body.busyish .say{flex:1 1 200px}body.busyish .zone h2{font-size:24px}body.busyish .zone p{font-size:15px;margin:0}body.busyish .zone .row{margin:0}
-body.busyish header::after{height:44px}
+body.busyish header::after{height:52px}
+/* With books listed, the top stays put so more can be added from anywhere. --head is its height (set by the script), --lift the part that may scroll away. */
+html{--lift:0px;--stuck:calc(var(--head,0px) - var(--lift));overflow-anchor:none}
+html:has(.busyish){scroll-padding-top:calc(var(--stuck) + 16px)}
+body.busyish header{position:sticky;top:calc(-1*var(--lift));z-index:5;padding-bottom:8px}
 
 /* Desk: settings on one side, books on the other */
 main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:56px;padding-block:52px 90px;align-items:start}
 aside{position:sticky;top:24px}
+body.busyish main{padding-top:44px}
+body.busyish aside{top:calc(var(--stuck) + 12px);max-height:calc(100dvh - var(--stuck) - 12px);overflow-y:auto;scrollbar-width:thin;margin:-8px;padding:8px}
+body.busyish .go{position:sticky;bottom:-8px;background:var(--bg);padding-block:10px;margin-top:12px}
+@media(max-height:880px){html{--lift:84px}}
 h2{font-size:26px;font-weight:700}
 .opt{display:grid;grid-template-columns:1fr 44px;gap:3px 16px;padding-block:16px;border-bottom:1px solid var(--line);cursor:pointer}
 .opt b{font-weight:650;align-self:center}
@@ -129,13 +137,16 @@ select{min-height:42px;padding:6px 10px;border-radius:7px;border:1.5px solid var
 #empty svg{width:100%;max-width:210px;height:auto;margin-bottom:10px}
 #empty h3{font-size:20px;font-weight:700}#empty p{color:var(--soft);max-width:40ch}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
-@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);gap:44px;padding-top:44px}aside{position:static}}
-@media(max-width:680px){
+@media(max-width:900px){main{grid-template-columns:minmax(0,1fr);gap:44px;padding-top:44px}aside,body.busyish aside{position:static;max-height:none;overflow:visible}body.busyish .go{position:static}}
+@media(max-height:480px){body.busyish header{position:relative;top:0}html{--stuck:0px}}
+@media(max-width:680px){html{--lift:74px}
 header>*,main{width:calc(100% - 32px)}header{padding-top:18px}
 .intro{grid-template-columns:minmax(0,1fr);margin-top:28px;gap:12px}.book{grid-template-columns:minmax(0,1fr);margin-top:28px}.leaf{min-height:0;padding:26px 22px}
 .leaf:first-child{border-radius:5px 5px 0 0;background-image:none;box-shadow:none}.leaf:nth-child(2){border-radius:0 0 5px 5px;border-top:1px solid #d3dce9;background-image:none;box-shadow:none;min-height:292px}
 .ribbon{display:none}#demo{font-size:19px}
 #drop{padding:12px!important}.zone{padding:20px 14px}.zone h2{font-size:28px}#drop .btn{flex:1 1 auto}
+body.busyish .book{margin-top:20px;padding:6px}body.busyish #drop{padding:6px!important}body.busyish .zone{padding:8px;gap:6px}
+body.busyish .fly,body.busyish .zone h2{display:none}body.busyish .say{flex:1 1 100%;text-align:center}body.busyish .zone .row{flex:1 1 100%;flex-wrap:nowrap}body.busyish #drop .btn{padding-inline:8px}
 li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.fixes{grid-template-columns:minmax(0,1fr);gap:4px}.fixes dt{justify-self:start}.fixes dd{margin-bottom:8px}.st{grid-column:2;grid-row:auto}
 #empty{gap:28px 20px}}
 @media(max-width:430px){#empty{grid-template-columns:minmax(0,1fr)}}
@@ -150,7 +161,7 @@ li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.fixes{grid-template-co
 <section class="leaf" id="drop"><div class="zone">
 <svg class="fly" viewBox="0 0 150 104" aria-hidden="true"><g class="s1"><path d="M22 30h34v48H22z" fill="#c3d2e6" transform="rotate(-13 39 54)"/></g><g class="s2"><path d="M94 30h34v48H94z" fill="#f4613f" transform="rotate(13 111 54)"/></g><g class="s3"><path d="M52 14h34l14 14v54H52z" fill="#fff" stroke="#2b4a7e" stroke-width="3.500" stroke-linejoin="round"/><path d="M86 14v14h14" fill="none" stroke="#2b4a7e" stroke-width="3.500" stroke-linejoin="round"/><path d="M76 38v26m-11-11 11 11 11-11" fill="none" stroke="#2b4a7e" stroke-width="4.500" stroke-linecap="round" stroke-linejoin="round"/></g></svg>
 <div class="say"><h2 id="dropTitle">Drag your books here</h2>
-<p>EPUB files or whole folders</p></div>
+<p id="note">EPUB files or whole folders</p></div>
 <div class="row"><button class="btn main" id="pickFiles">Choose files</button><button class="btn" id="pickFolder">Choose a folder</button></div>
 </div>
 <input id="files" type="file" multiple accept=".epub,application/epub+zip" hidden><input id="folder" type="file" webkitdirectory hidden>
@@ -629,6 +640,16 @@ const PATHS={fixed:'<path d="m5 13 4.500 4.500L19 7"/>',ok:'<path d="m5 13 4.500
 const CLOTH=['#2b4a7e','#a63a2a','#1f6f63','#5b3a86','#8a5a12','#4b5563'];
 const el=(t,s,c)=>{const n=document.createElement(t);if(s!=null){n.textContent=s;n.dir='auto'}if(c)n.className=c;return n};
 const warned=q=>!!q.warn||!!q.fixes?.some(x=>x.warn);
+/* Progress, in the heading and in the bar that stays in view. */
+const NOTE=$('note').textContent,progress=t=>{$('sum').textContent=t;$('note').textContent=t};
+/* Change the page without moving the book the reader is looking at. */
+const hold=f=>{
+  const y=document.querySelector('header').getBoundingClientRect().bottom,l=$('list').getBoundingClientRect();
+  const a=$('sum').getBoundingClientRect().bottom<y&&document.elementsFromPoint(l.left+l.width/2,Math.max(y,0)+30).map(n=>n.closest('#list>li')).find(Boolean),t=a&&a.getBoundingClientRect().top;
+  f();
+  if(a&&a.isConnected&&!a.hidden){const d=a.getBoundingClientRect().top-t;if(d)scrollBy({top:d,behavior:'instant'})}
+};
+new ResizeObserver(()=>document.documentElement.style.setProperty('--head',document.querySelector('header').offsetHeight+'px')).observe(document.querySelector('header'));
 const row=q=>{
   const li=q.li??=document.createElement('li'),held=li.contains(document.activeElement)&&document.activeElement.dataset.f;li.className=q.state+(warned(q)&&q.state==='fixed'?' warned':'');li.replaceChildren();
   const name=q.title||q.file.name.replace(/\.epub$/i,''),cover=el('div',q.cover?'':(name.match(/\p{L}|\d/u)||['?'])[0].toUpperCase(),'cover'),st=el('span',null,'st');
@@ -693,7 +714,7 @@ async function peek(){
         q.cover=c.toDataURL('image/jpeg',.85);
       }
     }catch{}
-    if(queue.includes(q))row(q);
+    if(queue.includes(q))hold(()=>row(q));
     await new Promise(r=>setTimeout(r));
   }
   peeking=false;
@@ -709,7 +730,7 @@ const buttons=()=>{
   if(!n)$('sum').textContent='What it puts right';else if(none)$('sum').textContent=n+(n===1?' book':' books')};
 const hide=()=>{for(const i of ['sub','bar','tabs','saveReport'])$(i).hidden=true;reportText='';show='';for(const q of queue)q.li.hidden=false};
 function add(files){
-  if(busy)return;hide();
+  if(busy)return;hold(()=>{hide();
   const seen=new Set(queue.map(q=>q.key));
   for(const [f,path] of files){
     if(!/\.epub$/i.test(f.name))continue;
@@ -718,7 +739,7 @@ function add(files){
     seen.add(key);
     resort=true;const q={file:f,key,state:'waiting'};queue.push(q);$('list').append(row(q));
   }
-  buttons();peek();scan();
+  buttons()});peek();scan();
 }
 async function walk(h,path,out){
   if(h.isFile)out.push([await new Promise((y,n)=>h.file(y,n)),path+h.name]);
@@ -734,11 +755,11 @@ const failed=(q,e)=>{q.state='failed';q.facts=[];q.fixes=[];q.info='';q.warn=e.m
 const reset=(q,soft)=>{q.v=(q.v||0)+1;q.soft=soft;q.state='waiting';q.flagged=false;if(!soft){q.info=q.warn='';q.fixes=[];resort=true}row(q)};
 /* soft: a choice made on one book. Its row stays where it is, and stays filled in, while it is checked again. */
 let resort=true;
-function rescan(books,soft=false){
+function rescan(books,soft=false){hold(()=>{
   for(const q of books)reset(q,soft);
   if(books.length&&!soft){reportText='';$('saveReport').hidden=$('sub').hidden=true}
   if(!enabled()){show='';$('tabs').hidden=$('bar').hidden=true;for(const q of queue)q.li.hidden=false}
-  buttons();scan();
+  buttons()});scan();
 }
 let scanning=null;
 const scan=()=>scanning??=(async()=>{
@@ -747,15 +768,15 @@ const scan=()=>scanning??=(async()=>{
   let did=false;
   for(let q;enabled()&&(q=queue.find(q=>q.state==='waiting'));){
     did=true;const v=q.v,n=queue.length,at=n-queue.filter(pending).length;
-    if(!q.soft){$('sum').textContent=`Checking ${at+1} of ${n}`;$('bar').value=at/n;$('bar').hidden=false}
-    q.state='working';row(q);
+    hold(()=>{if(!q.soft){progress(`Checking ${at+1} of ${n}`);$('bar').value=at/n;$('bar').hidden=false}
+    q.state='working';row(q)});
     let r,err;
     try{r=await fixEpub(await q.file.arrayBuffer(),{direction:$('autoDir').checked,credits:$('credits').checked,force:q.force||'',skip:[...q.skip||[]],apply:false})}catch(e){err=e}
-    if(q.v===v&&queue.includes(q)){if(err)failed(q,err);else{settle(q,r);q.flagged=r.state==='needs'}row(q)}
+    if(q.v===v&&queue.includes(q)){if(err)failed(q,err);else{settle(q,r);q.flagged=r.state==='needs'}hold(()=>row(q))}
     await new Promise(r=>setTimeout(r));
   }
-  scanning=null;
-  if(did&&queue.length&&!queue.some(pending)){summary(false,'','',stamp(),resort);resort=false}
+  scanning=null;$('note').textContent=NOTE;
+  if(did&&queue.length&&!queue.some(pending)){hold(()=>summary(false,'','',stamp(),resort));resort=false}
   buttons();
 })();
 /* Heading, report and order of the list, from the state each book is in now. */
@@ -780,17 +801,17 @@ async function run(mode){
   let saved=0,zip=[],zipSize=0,part=1,fatal='';
   const used=new Map(),todo=queue.filter(q=>q.flagged||copyAll&&/^(ok|check)$/.test(q.state)),n=todo.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
-  show='';for(const q of queue)q.li.hidden=false;
-  $('sub').hidden=$('tabs').hidden=true;$('bar').hidden=false;if(innerWidth<=900)$('sum').scrollIntoView({block:'start'});$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
-  for(const q of todo)if(q.flagged){q.state='waiting';row(q)}
+  hold(()=>{show='';for(const q of queue)q.li.hidden=false;
+  $('sub').hidden=$('tabs').hidden=true;$('bar').hidden=false});if(innerWidth<=900)$('sum').scrollIntoView({block:'start'});$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
+  hold(()=>{for(const q of todo)if(q.flagged){q.state='waiting';row(q)}});
   try{
     let i=0;
     for(const q of todo){
-      $('sum').textContent=`${q.flagged?'Fixing':'Saving'} ${i+1} of ${n}`;
+      progress(`${q.flagged?'Fixing':'Saving'} ${i+1} of ${n}`);
       try{
         let data=q.file,sub='';
         if(q.flagged){
-          q.state='working';row(q);
+          q.state='working';hold(()=>row(q));
           const r=await fixEpub(await q.file.arrayBuffer(),{...opt,force:q.force||'',skip:[...q.skip||[]]});
           settle(q,r);data=r.blob||(copyAll?q.file:null);
         }else await q.file.slice(0,1).arrayBuffer(); /* Fails here, with a message, if the file has moved or changed. */
@@ -809,14 +830,14 @@ async function run(mode){
         }
         q.info=[...q.facts,...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].filter(Boolean).join('. ');
       }catch(e){failed(q,e)}
-      row(q);$('bar').value=++i/n;
+      hold(()=>row(q));$('bar').value=++i/n;
       await new Promise(r=>setTimeout(r));
     }
   }catch(e){fatal='Stopped: '+(e.message||e)}
   let where='There was nothing to save.';
   if(mode==='files'){if(saved)where=`${saved===1?'1 book was':saved+' books were'} sent to your downloads.`}
   else if(zip.length||part>1)where='The ZIP is in your downloads, with a report inside.';
-  summary(true,where,fatal,when);
+  hold(()=>summary(true,where,fatal,when));$('note').textContent=NOTE;
   if(zip.length){const e=newEntry('fixer-report.txt'),b=new TextEncoder().encode('\uFEFF'+reportText);Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true)}
   busy=false;buttons();
 }
