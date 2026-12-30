@@ -1,7 +1,7 @@
 {
   "id": "./",
-  "name": "EPUB Fixer",
-  "short_name": "EPUB Fixer",
+  "name": "FixMyEPUB",
+  "short_name": "FixMyEPUB",
   "description": "Fix EPUB books that run the wrong way and remove tagger credit pages. Everything stays on your device.",
   "lang": "en",
   "start_url": "./",

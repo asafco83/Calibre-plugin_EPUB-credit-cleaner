@@ -41,7 +41,7 @@ Needs calibre 5 or later. Version 2.2.0 was tested on calibre 7.6 for Linux.
 
 For the settings and a report of what was fixed, open **Preferences → Plugins**, search for "EPUB Fixer" and click **Customize plugin**.
 
-## Web app
+## Web app: FixMyEPUB
 
 **[Open the web app](https://asafco83.github.io/Calibre-plugin_EPUB-credit-cleaner/webapp/)**
 
@@ -52,14 +52,22 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 
 ### Install it as an app
 
-- **Windows, in Chrome or Edge:** open the web app and click the install icon in the address bar. You can then right-click an `.epub` file and choose **Open with → EPUB Fixer**.
+- **Windows, in Chrome or Edge:** open the web app and click the install icon in the address bar. You can then right-click an `.epub` file and choose **Open with → FixMyEPUB**.
 - **iPhone:** in Safari, tap **Share → Add to Home Screen**. On a phone, **Download as ZIP** is the safest way to save several books.
 
 It works offline after the first visit and updates itself when you are online.
 
 It is one self-contained file, [`webapp/index.html`](webapp/index.html), so you can also download it and use it offline. The other files in that folder are only for installing it from the website.
 
-## Build
+## Publish the web app
+
+The web app is the `webapp` folder. To publish it to Firebase Hosting, run this in the repository folder:
+
+```
+npx -y firebase-tools deploy --only hosting --project fixmyepub
+```
+
+## Build the plugin
 
 The plugin is the single file `__init__.py`. After editing it, put it at the top level of a new ZIP:
 
