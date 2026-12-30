@@ -112,12 +112,12 @@ li b{font:650 19px/1.25 var(--serif);overflow-wrap:anywhere;text-align:left}
 .st{display:flex;align-items:center;gap:6px;font-weight:650;font-size:15px;color:var(--soft);white-space:nowrap;padding-top:1px}
 .st svg{width:18px;height:18px}
 .fixed .st{color:var(--good)}.check .st,.needs .st,.warned .st{color:var(--warn)}.failed .st{color:var(--bad)}
-li>small,li>p,li>div:not(.cover),li>details,li>label{grid-column:2/-1}
+li>small,li>p,li>dl,li>label{grid-column:2/-1}
 li small{font-size:14px;color:var(--soft);overflow-wrap:anywhere;text-align:left}
-.tags{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
-.tags span{background:var(--wash);border-radius:5px;padding:3px 9px;font-size:14px;font-weight:600}
+.fixes{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 14px;margin:10px 0 4px;font-size:15px}
+.fixes dt span{display:block;background:var(--wash);border-radius:5px;padding:3px 9px;font-size:14px;font-weight:600}
+.fixes dd{margin:0;padding-top:2px;max-width:66ch;color:var(--soft);overflow-wrap:anywhere}.fixes p{text-align:left}.fixes .quote{color:var(--ink);width:fit-content;text-align:start}
 li .w{color:var(--warn);font-size:15px;margin-top:6px;max-width:64ch}.failed .w{color:var(--bad)}
-details{font-size:14.5px;color:var(--soft);margin-top:6px}summary{cursor:pointer;width:max-content;padding-block:3px;font-weight:600}details p{max-width:66ch;margin-top:2px}
 li>label{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:15px;margin-top:8px}
 select{min-height:42px;padding:6px 10px;border-radius:7px;border:1.5px solid var(--line);background:var(--bg);max-width:100%}
 #empty{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:34px 44px;margin-top:28px}
@@ -132,7 +132,7 @@ header>*,main{width:calc(100% - 32px)}header{padding-top:18px}
 .leaf:first-child{border-radius:5px 5px 0 0;background-image:none;box-shadow:none}.leaf:nth-child(2){border-radius:0 0 5px 5px;border-top:1px solid #d3dce9;background-image:none;box-shadow:none;min-height:292px}
 .ribbon{display:none}#demo{font-size:19px}
 #drop{padding:12px!important}.zone{padding:20px 14px}.zone h2{font-size:28px}#drop .btn{flex:1 1 auto}
-li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.st{grid-column:2;grid-row:auto}
+li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.fixes{grid-template-columns:minmax(0,1fr);gap:4px}.fixes dt{justify-self:start}.fixes dd{margin-bottom:8px}.st{grid-column:2;grid-row:auto}
 #empty{gap:28px 20px}}
 @media(max-width:430px){#empty{grid-template-columns:minmax(0,1fr)}}
 </style>
@@ -480,7 +480,7 @@ async function fixDirection(buf,{force='',apply=true}={}){
   /* What is wrong? */
   const turn=books.filter(b=>{const p=b.spine.getAttribute('page-progression-direction');return D==='rtl'?p!=='rtl':p==='rtl'});
   const modes=books.flatMap(b=>all(b.o,'meta').filter(m=>m.getAttribute('name')==='primary-writing-mode'&&m.getAttribute('content')===(D==='rtl'?'horizontal-lr':'horizontal-rl')));
-  if(turn.length||modes.length)issues.push(`pages turned ${NAME[O]}`);
+  if(turn.length||modes.length)issues.push(`pages were turning ${NAME[O]}`);
   let strays=0,off=0,mine=0;const live=fixed?[]:pages;
   for(const p of live){
     const t=p.n[D],u=p.n[O];
@@ -579,14 +579,14 @@ async function fixDirection(buf,{force='',apply=true}={}){
 
 /* ---------- Both steps. If one can't be done, the other still is. ---------- */
 async function fixEpub(buf,{credits,direction,force,apply}){
-  const info=[],warn=[],errors=[];let blob=null,wrong=false,check=false,canForce=false,excerpt='';
+  const info=[],warn=[],errors=[],fixes=[];let credit=null,blob=null,wrong=false,check=false,canForce=false;
   const failed=e=>{const m=e.message||String(e);if(!errors.includes(m))errors.push(m)};
   if(credits)try{
     const r=await cleanEpub(buf);
     if(r.changed){
-      blob=r.blob;wrong=true;excerpt=r.excerpt;buf=await blob.arrayBuffer();
-      info.push((apply?'Removed ':'Has credit pages: ')+r.removed.join(' and '),...r.notes);
-      if(r.long)warn.push(apply?'The removed intro was long. Check that it wasn’t the book’s own introduction.':'The intro is long. Check that it isn’t the book’s own introduction.');
+      blob=r.blob;wrong=true;buf=await blob.arrayBuffer();
+      credit={tag:'Credit pages',text:[(apply?'Removed ':'Found ')+r.removed.join(' and '),...r.notes].join('. '),quote:r.excerpt};
+      if(r.long)credit.warn=(apply?'The removed intro was long. Check that it wasn’t the book’s own introduction.':'The intro is long. Check that it isn’t the book’s own introduction.');
     }else if(!direction)info.push(r.note);
   }catch(e){failed(e)}
   if(direction)try{
@@ -595,15 +595,18 @@ async function fixEpub(buf,{credits,direction,force,apply}){
     if(r.state==='fixed'||r.state==='needs')wrong=true;
     if(r.state==='check')check=true;
     canForce=!!r.canForce;
-    if(r.dir)info.push(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
-    if(r.issues?.length)info.push((apply?'Fixed: ':'Found: ')+r.issues.join('; '));
+    const way=r.dir&&(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
+    for(const [tag,re] of [['Text direction',/ ran /],['Alignment',/aligned to/],['Page turning',/pages were turning/],['Language tag',/was tagged as/]]){
+      const t=(r.issues||[]).filter(x=>re.test(x)).map(x=>x[0].toUpperCase()+x.slice(1)+(!apply?'':tag==='Language tag'?', now “he”':', now corrected'));
+      if(t.length)fixes.push({tag,text:[...(fixes.length?[]:[way]),...t].join('. ')});
+    }
+    if(way&&!fixes.length)info.push(credit&&r.state==='ok'?way+', direction already right':way);
     if(r.info)info.push(r.info);
     if(r.warn)warn.push(r.warn);
   }catch(e){failed(e)}
   if(errors.length&&!wrong)throw Error(errors.join('. '));
-  const kinds=[[/^(Removed|Has credit)/,'Credit pages'],[/pages turned/,'Page turning'],[/ ran /,'Text direction'],[/aligned to/,'Alignment'],[/was tagged as/,'Language tag']];
-  const tags=wrong?kinds.filter(([re])=>info.some(s=>re.test(s))).map(k=>k[1]):[];
-  return {tags,state:wrong?(apply?'fixed':'needs'):check?'check':'ok',blob:apply?blob:null,info,excerpt,warn:[...warn,...errors].join(' '),canForce};
+  if(credit)fixes.push(credit);
+  return {fixes,state:wrong?(apply?'fixed':'needs'):check?'check':'ok',blob:apply?blob:null,info,warn:[...warn,...errors].join(' '),canForce};
 }
 
 /* ---------- Page ---------- */
@@ -613,19 +616,28 @@ const LABEL={waiting:'Waiting',working:'Working…',fixed:'Fixed',needs:'Needs f
 const PATHS={fixed:'<path d="m5 13 4.500 4.500L19 7"/>',ok:'<path d="m5 13 4.500 4.500L19 7"/>',needs:'<path d="M12 6v8m0 4v.01"/>',check:'<path d="M12 6v8m0 4v.01"/>',failed:'<path d="m7 7 10 10M17 7 7 17"/>',waiting:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>',working:'<path d="M6 12h.01M12 12h.01M18 12h.01"/>'};
 const CLOTH=['#2b4a7e','#a63a2a','#1f6f63','#5b3a86','#8a5a12','#4b5563'];
 const el=(t,s,c)=>{const n=document.createElement(t);if(s!=null){n.textContent=s;n.dir='auto'}if(c)n.className=c;return n};
+const warned=q=>!!q.warn||!!q.fixes?.some(x=>x.warn);
 const row=q=>{
-  const li=q.li??=document.createElement('li');li.className=q.state+(q.warn&&q.state==='fixed'?' warned':'');li.replaceChildren();
+  const li=q.li??=document.createElement('li');li.className=q.state+(warned(q)&&q.state==='fixed'?' warned':'');li.replaceChildren();
   const name=q.title||q.file.name.replace(/\.epub$/i,''),cover=el('div',q.cover?'':(name.match(/\p{L}|\d/u)||['?'])[0].toUpperCase(),'cover'),st=el('span',null,'st');
   let h=0;for(const c of name)h=(h*31+c.codePointAt())%997;cover.style.setProperty('--c',CLOTH[h%CLOTH.length]);cover.ariaHidden='true';
   if(q.cover){const i=new Image();i.src=q.cover;i.alt='';cover.append(i)}
-  st.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+PATHS[q.warn&&q.state==='fixed'?'check':q.state]+'</svg>';
-  st.append(q.warn&&q.state==='fixed'?'Fixed, please check':LABEL[q.state]);
+  st.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+PATHS[warned(q)&&q.state==='fixed'?'check':q.state]+'</svg>';
+  st.append(warned(q)&&q.state==='fixed'?'Fixed, please check':LABEL[q.state]);
   li.append(cover,el('b',name),st);
   if(q.title)li.append(el('small',q.file.name));
-  if(q.tags?.length){const t=el('div',null,'tags');t.append(...q.tags.map(x=>el('span',x)));li.append(t)}
+  if(q.fixes?.length){
+    const d=el('dl',null,'fixes');
+    for(const x of q.fixes){
+      const t=el('dt'),b=el('dd');t.append(el('span',x.tag));b.append(el('p',x.text+'.'));
+      if(x.quote)b.append(el('p','Text on the credit page:'),el('p',x.quote,'quote'));
+      if(x.warn)b.append(el('p',x.warn,'w'));
+      d.append(t,b);
+    }
+    li.append(d);
+  }
+  if(q.info)li.append(el('small',q.info));
   if(q.warn)li.append(el('p',q.warn,'w'));
-  if(q.info&&(q.tags?.length||q.excerpt)){const d=el('details'),s=el('summary','Details');d.append(s,el('p',q.info));if(q.excerpt)d.append(el('p','Intro text: '+q.excerpt));li.append(d)}
-  else if(q.info)li.append(el('small',q.info));
   if(q.canForce||q.force){
     const l=document.createElement('label'),s=document.createElement('select');l.append('Direction for this book',s);
     for(const [v,t] of [['','Detect automatically'],['rtl','Right to left'],['ltr','Left to right']])s.add(new Option(t,v,false,v===(q.force||'')));
@@ -635,7 +647,7 @@ const row=q=>{
 };
 /* Filter by result */
 let show='';
-const inGroup=(q,g)=>!g||g===(q.state==='needs'?'fixed':q.state)||g==='check'&&!!q.warn&&/fixed|needs/.test(q.state);
+const inGroup=(q,g)=>!g||g===(q.state==='needs'?'fixed':q.state)||g==='check'&&warned(q)&&/fixed|needs/.test(q.state);
 function tabs(apply){
   const n=g=>queue.filter(q=>inGroup(q,g)).length;
   $('tabs').replaceChildren(...[['','All',queue.length],['fixed',apply?'Fixed':'Needs fixing',n('fixed')],['check','Please check',n('check')],['failed','Failed',n('failed')],['ok','Already right',n('ok')]].filter(t=>!t[0]||t[2]).map(([g,t,c])=>{
@@ -697,7 +709,7 @@ async function run(mode){
   const used=new Map(),n=queue.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
   show='';$('sub').hidden=$('tabs').hidden=true;$('bar').hidden=false;if(innerWidth<=900)$('sum').scrollIntoView({block:'start'});$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
-  for(const q of queue){q.state='waiting';q.info=q.excerpt=q.warn='';q.tags=[];q.canForce=false;row(q)}
+  for(const q of queue){q.state='waiting';q.info=q.warn='';q.fixes=[];q.canForce=false;row(q)}
   try{
     let i=0;
     for(const q of queue){
@@ -720,16 +732,16 @@ async function run(mode){
         }
         q.state=r.state;q.canForce=!!r.canForce;
         q.info=[...r.info,...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].filter(Boolean).join('. ');
-        q.excerpt=r.excerpt;q.tags=r.tags;q.warn=r.warn;
+        q.fixes=r.fixes;q.warn=r.warn;
       }catch(e){q.state='failed';q.info='';q.warn=e.message||String(e)}
       row(q);$('bar').value=++i/n;
       await new Promise(r=>setTimeout(r));
     }
   }catch(e){fatal='Stopped: '+(e.message||e)}
-  const by=s=>queue.filter(q=>q.state===s),c=by(apply?'fixed':'needs'),u=by('ok'),k=by('check'),m=c.filter(q=>q.warn).length,f=by('failed');
+  const by=s=>queue.filter(q=>q.state===s),c=by(apply?'fixed':'needs'),u=by('ok'),k=by('check'),m=c.filter(warned).length,f=by('failed');
   const head=apply?`${c.length} of ${n} books fixed`:`${c.length} of ${n} books need${c.length===1?'s':''} fixing`;
   const tail=`${u.length} already right, ${k.length+m} to check by hand, ${f.length} failed`;
-  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[q.info,q.excerpt&&'Intro text: '+q.excerpt,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
+  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[...(q.fixes||[]).flatMap(x=>[x.tag+': '+x.text,x.quote&&'  Text on the credit page: '+x.quote,x.warn&&'  '+x.warn]),q.info,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
   reportText=['FixMyEPUB report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec(apply?'FIXED':'NEEDS FIXING',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
   let where='';
   const rep=new Blob(['\uFEFF'+reportText],{type:'text/plain'});
