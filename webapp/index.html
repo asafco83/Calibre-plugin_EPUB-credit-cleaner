@@ -89,7 +89,7 @@ h2{font-size:26px;font-weight:700}
 .opt input:checked{background:light-dark(#2b4a7e,#5787c9)}.opt input:checked::before{transform:translateX(18px)}
 .opt:has(:disabled){opacity:.55}
 .go{display:grid;gap:10px;margin-top:22px}.go .main{min-height:54px;font-size:18px}
-.go .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}.go .btn{padding-inline:10px}
+.go .btn{padding-inline:10px}
 #hint{font-size:14.5px;line-height:1.42;color:var(--soft);margin-top:14px}
 .top{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap}
 .top button,.link{border:0;background:none;padding:6px 0;min-height:36px;font-weight:650;color:var(--act);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
@@ -115,8 +115,12 @@ li b{font:650 19px/1.25 var(--serif);overflow-wrap:anywhere;text-align:left}
 li>small,li>p,li>dl,li>label{grid-column:2/-1}
 li small{font-size:14px;color:var(--soft);overflow-wrap:anywhere;text-align:left}
 .fixes{display:grid;grid-template-columns:max-content minmax(0,1fr);gap:10px 14px;margin:10px 0 4px;font-size:15px}
-.fixes dt span{display:block;background:var(--wash);border-radius:5px;padding:3px 9px;font-size:14px;font-weight:600}
-.fixes dd{margin:0;padding-top:2px;max-width:66ch;color:var(--soft);overflow-wrap:anywhere}.fixes p{text-align:left}.fixes .quote{color:var(--ink);width:fit-content;text-align:start}
+.fixes dt span{display:flex;align-items:center;justify-content:space-between;gap:4px;min-height:28px;background:var(--wash);border-radius:5px;padding:0 2px 0 9px;font-size:14px;font-weight:600}
+.fixes .x{display:grid;place-items:center;width:26px;height:26px;padding:0;border:0;border-radius:4px;background:none;color:var(--soft);cursor:pointer}.fixes .x:hover{background:var(--line);color:var(--ink)}.fixes .x svg{width:12px;height:12px}
+.fixes .x:disabled{visibility:hidden}.fixes .link:disabled{opacity:.5}
+.fixes .skipped span{padding-right:9px;text-decoration:line-through;color:var(--soft);background:none;box-shadow:inset 0 0 0 1px var(--line)}.fixes .skipped+dd>p:not(.kept){opacity:.85}.fixes .kept{color:var(--ink);font-weight:600}.fixes .kept .link{margin-inline-start:10px;min-height:0;padding:0}
+@media(pointer:coarse){.fixes dt span{min-height:40px}.fixes .x{width:40px;height:40px}.fixes .kept .link{padding-block:10px}}
+.fixes dd{margin:0;padding-top:3px;max-width:66ch;color:var(--soft);overflow-wrap:anywhere}.fixes p{text-align:left}.fixes .quote{color:var(--ink);width:fit-content;text-align:start}
 li .w{color:var(--warn);font-size:15px;margin-top:6px;max-width:64ch}.failed .w{color:var(--bad)}
 li>label{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;font-size:15px;margin-top:8px}
 select{min-height:42px;padding:6px 10px;border-radius:7px;border:1.5px solid var(--line);background:var(--bg);max-width:100%}
@@ -164,7 +168,7 @@ li{gap:2px 14px;grid-template-columns:52px minmax(0,1fr)}.fixes{grid-template-co
 <label class="opt"><b>Autofix direction</b><input type="checkbox" role="switch" id="autoDir" checked><small>Corrects text, alignment and page turning that run the wrong way. Hebrew books tagged as another language are retagged.</small></label>
 <label class="opt"><b>Remove credit pages and nav</b><input type="checkbox" role="switch" id="credits" checked><small>Works on books that have an intro.xhtml. Other books keep their nav.xhtml, which is usually their real table of contents.</small></label>
 <label class="opt"><b>Also save the books that needed no fixing</b><input type="checkbox" role="switch" id="copyAll"><small>Unchanged copies, so the output holds your whole batch.</small></label>
-<div class="go"><button class="btn main" id="toFiles" disabled>Fix and download</button><div class="two"><button class="btn" id="toZip" disabled>Download as ZIP</button><button class="btn" id="check" disabled>Check only</button></div></div>
+<div class="go"><button class="btn main" id="toFiles" disabled>Fix and download</button><button class="btn" id="toZip" disabled>Download as ZIP</button></div>
 <p id="hint"></p>
 </aside>
 <section>
@@ -300,7 +304,7 @@ async function cleanEpub(buf){
   let excerpt='',long=false;
   for(const e of hit)if(isIntro(e.name)){
     const t=(new DOMParser().parseFromString((await text(e)).replace(/<title[\s\S]*?<\/title>/i,''),'text/html').body.textContent||'').replace(/\s+/g,' ').trim();
-    excerpt=t.slice(0,220)+(t.length>220?'…':'');long=t.length>600;
+    excerpt=t.slice(0,600)+(t.length>600?'…':'');long=t.length>600;
   }
   const opfs=all(parse(await text(cont),'container.xml'),'rootfile').map(r=>r.getAttribute('full-path')).filter(p=>/\.opf$/i.test(p)||get(p));
   if(!opfs.length)throw Error('Not a valid EPUB (no package file)');
@@ -415,7 +419,9 @@ async function measure(pg,cssOf){
 
 /* ---------- Fix the direction of one book ---------- */
 const plural=(n,w)=>n+' '+w+(n===1?'':'s');
-async function fixDirection(buf,{force='',apply=true}={}){
+const KINDS=[['Text direction',/ ran /],['Alignment',/aligned to/],['Page turning',/pages were turning/],['Language tag',/was tagged as/]];
+/* skip: names of fixes the reader crossed out for this book. They are still reported, but not made. */
+async function fixDirection(buf,{force='',apply=true,skip=[]}={}){
   const es=readZip(buf),byName=new Map(es.map(e=>[e.name,e])),get=n=>byName.get(n);
   const cont=get('META-INF/container.xml');if(!cont)throw Error('Not a valid EPUB (no container.xml)');
   const ee=get('META-INF/encryption.xml');
@@ -496,7 +502,7 @@ async function fixDirection(buf,{force='',apply=true}={}){
   }
   /* Hidden pages, such as a contents file, are fixed along with the rest but are no reason to change a book. */
   /* A few lines on the far side are signatures or dates. A quarter of the book is a mistake. */
-  const align=off>=.25*mine&&off>0,shown=live.filter(p=>p.read),bad=shown.filter(p=>p.bad),withText=shown.filter(p=>p.blocks.length).length;
+  let align=off>=.25*mine&&off>0;const shown=live.filter(p=>p.read),bad=shown.filter(p=>p.bad),withText=shown.filter(p=>p.blocks.length).length;
   for(const T of [D,O]){const n=bad.filter(p=>p.T===T).length;if(n)issues.push(`${n} of ${plural(withText,'page')} ran ${NAME[flip(T)]}${T===O?' although the page is in the other language':''}`)}
   if(align)issues.push(`text was aligned to the ${SIDE[O]}`);
   if(strays)info.push(`On ${plural(strays,'page')}, a few paragraphs run the other way. That is often deliberate, so they were left as they are`);
@@ -511,8 +517,12 @@ async function fixDirection(buf,{force='',apply=true}={}){
   else if(tags.length)info.push(`The book’s language tag is “${tags[0].textContent.trim()}”, which doesn’t match its text. Not changed`);
   if(fixed&&issues.length)info.push('Fixed-layout book, so its page layout is not changed');
   const res={dir:D,issues,info:info.join('. ')};
-  if(!issues.length)return {...res,state:'ok'};
+  if(!issues.some(x=>!skip.includes(KINDS.find(k=>k[1].test(x))[0])))return {...res,state:'ok'};
   if(!apply)return {...res,state:'needs'};
+  if(skip.includes('Text direction'))for(const p of live)p.bad=false;
+  if(skip.includes('Alignment'))align=false;
+  if(skip.includes('Page turning'))turn.length=modes.length=0;
+  if(skip.includes('Language tag'))tags.length=pageTags.length=0;
 
   /* Fix stylesheets: change a rule only if it mostly governs text of the book's own direction. */
   const cache=new WeakMap(),tally=el=>{let n=cache.get(el);if(!n)cache.set(el,n=letters(el.textContent));return n};
@@ -578,27 +588,29 @@ async function fixDirection(buf,{force='',apply=true}={}){
 }
 
 /* ---------- Both steps. If one can't be done, the other still is. ---------- */
-async function fixEpub(buf,{credits,direction,force,apply}){
+async function fixEpub(buf,{credits,direction,force,apply,skip=[]}){
   const info=[],warn=[],errors=[],fixes=[];let credit=null,blob=null,wrong=false,check=false,canForce=false;
   const failed=e=>{const m=e.message||String(e);if(!errors.includes(m))errors.push(m)};
   if(credits)try{
     const r=await cleanEpub(buf);
     if(r.changed){
-      blob=r.blob;wrong=true;buf=await blob.arrayBuffer();
-      credit={tag:'Credit pages',text:[(apply?'Removed ':'Found ')+r.removed.join(' and '),...r.notes].join('. '),quote:r.excerpt};
-      if(r.long)credit.warn=(apply?'The removed intro was long. Check that it wasn’t the book’s own introduction.':'The intro is long. Check that it isn’t the book’s own introduction.');
+      const skipped=skip.includes('Credit pages');
+      if(!skipped){blob=r.blob;wrong=true;buf=await blob.arrayBuffer()}
+      credit={tag:'Credit pages',skipped,text:[(apply&&!skipped?'Removed ':'Found ')+r.removed.join(' and '),...(skipped?[]:r.notes)].join('. '),quote:r.excerpt};
+      if(r.long&&!skipped)credit.warn=(apply?'The removed intro was long. Check that it wasn’t the book’s own introduction.':'The intro is long. Check that it isn’t the book’s own introduction.');
     }else if(!direction)info.push(r.note);
   }catch(e){failed(e)}
   if(direction)try{
-    const r=await fixDirection(buf,{force,apply});
+    const r=await fixDirection(buf,{force,apply,skip});
     if(r.blob)blob=r.blob;
     if(r.state==='fixed'||r.state==='needs')wrong=true;
     if(r.state==='check')check=true;
     canForce=!!r.canForce;
     const way=r.dir&&(r.dir==='rtl'?'Right-to-left book':'Left-to-right book');
-    for(const [tag,re] of [['Text direction',/ ran /],['Alignment',/aligned to/],['Page turning',/pages were turning/],['Language tag',/was tagged as/]]){
-      const t=(r.issues||[]).filter(x=>re.test(x)).map(x=>x[0].toUpperCase()+x.slice(1)+(!apply?'':tag==='Language tag'?', now “he”':', now corrected'));
-      if(t.length)fixes.push({tag,text:[...(fixes.length?[]:[way]),...t].join('. ')});
+    for(const [tag,re] of KINDS){
+      const skipped=skip.includes(tag);
+      const t=(r.issues||[]).filter(x=>re.test(x)).map(x=>x[0].toUpperCase()+x.slice(1)+(!apply||skipped?'':tag==='Language tag'?', now “he”':', now corrected'));
+      if(t.length)fixes.push({tag,skipped,text:[...(fixes.length?[]:[way]),...t].join('. ')});
     }
     if(way&&!fixes.length)info.push(credit&&r.state==='ok'?way+', direction already right':way);
     if(r.info)info.push(r.info);
@@ -618,18 +630,22 @@ const CLOTH=['#2b4a7e','#a63a2a','#1f6f63','#5b3a86','#8a5a12','#4b5563'];
 const el=(t,s,c)=>{const n=document.createElement(t);if(s!=null){n.textContent=s;n.dir='auto'}if(c)n.className=c;return n};
 const warned=q=>!!q.warn||!!q.fixes?.some(x=>x.warn);
 const row=q=>{
-  const li=q.li??=document.createElement('li');li.className=q.state+(warned(q)&&q.state==='fixed'?' warned':'');li.replaceChildren();
+  const li=q.li??=document.createElement('li'),held=li.contains(document.activeElement)&&document.activeElement.dataset.f;li.className=q.state+(warned(q)&&q.state==='fixed'?' warned':'');li.replaceChildren();
   const name=q.title||q.file.name.replace(/\.epub$/i,''),cover=el('div',q.cover?'':(name.match(/\p{L}|\d/u)||['?'])[0].toUpperCase(),'cover'),st=el('span',null,'st');
   let h=0;for(const c of name)h=(h*31+c.codePointAt())%997;cover.style.setProperty('--c',CLOTH[h%CLOTH.length]);cover.ariaHidden='true';
   if(q.cover){const i=new Image();i.src=q.cover;i.alt='';cover.append(i)}
   st.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round">'+PATHS[warned(q)&&q.state==='fixed'?'check':q.state]+'</svg>';
-  st.append(warned(q)&&q.state==='fixed'?'Fixed, please check':LABEL[q.state]);
+  st.append(warned(q)&&q.state==='fixed'?'Fixed, please check':q.state==='ok'&&q.fixes?.length?'Left as is':LABEL[q.state]);
   li.append(cover,el('b',name),st);
   if(q.title)li.append(el('small',q.file.name));
   if(q.fixes?.length){
     const d=el('dl',null,'fixes');
     for(const x of q.fixes){
-      const t=el('dt'),b=el('dd');t.append(el('span',x.tag));b.append(el('p',x.text+'.'));
+      const off=!!q.skip?.has(x.tag),t=el('dt',null,off?'skipped':''),b=el('dd'),pill=el('span',x.tag),z=document.createElement('button');
+      z.dataset.f=x.tag;z.disabled=busy;z.onclick=()=>{(q.skip??=new Set)[off?'delete':'add'](x.tag);rescan([q],true)};
+      if(off){const k=el('p','Keeping as is.','kept');z.className='link';z.textContent='Undo';z.ariaLabel='Undo: fix '+x.tag.toLowerCase()+' after all';k.append(z);b.append(k)}
+      else{z.className='x';z.title='Don’t change this';z.ariaLabel='Don’t change '+x.tag.toLowerCase();z.innerHTML='<svg viewBox="0 0 12 12" aria-hidden="true"><path d="m2 2 8 8M10 2l-8 8" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';pill.append(z)}
+      t.append(pill);b.append(el('p',x.text+'.'));
       if(x.quote)b.append(el('p','Text on the credit page:'),el('p',x.quote,'quote'));
       if(x.warn)b.append(el('p',x.warn,'w'));
       d.append(t,b);
@@ -639,18 +655,20 @@ const row=q=>{
   if(q.info)li.append(el('small',q.info));
   if(q.warn)li.append(el('p',q.warn,'w'));
   if(q.canForce||q.force){
-    const l=document.createElement('label'),s=document.createElement('select');l.append('Direction for this book',s);
+    const l=document.createElement('label'),s=document.createElement('select');s.dataset.f='way';l.append('Direction for this book',s);
     for(const [v,t] of [['','Detect automatically'],['rtl','Right to left'],['ltr','Left to right']])s.add(new Option(t,v,false,v===(q.force||'')));
-    s.disabled=busy;s.onchange=()=>{q.force=s.value};li.append(l);
+    s.disabled=busy;s.onchange=()=>{q.force=s.value;rescan([q],true)};li.append(l);
   }
-  li.hidden=!inGroup(q,show);return li;
+  if(held)[...li.querySelectorAll('[data-f]')].find(n=>n.dataset.f===held)?.focus({preventScroll:true});
+  if(!q.soft||!pending(q))li.hidden=!inGroup(q,show);return li;
 };
 /* Filter by result */
 let show='';
-const inGroup=(q,g)=>!g||g===(q.state==='needs'?'fixed':q.state)||g==='check'&&warned(q)&&/fixed|needs/.test(q.state);
-function tabs(apply){
+const inGroup=(q,g)=>!g||g===q.state||g==='check'&&warned(q)&&/fixed|needs/.test(q.state);
+function tabs(){
   const n=g=>queue.filter(q=>inGroup(q,g)).length;
-  $('tabs').replaceChildren(...[['','All',queue.length],['fixed',apply?'Fixed':'Needs fixing',n('fixed')],['check','Please check',n('check')],['failed','Failed',n('failed')],['ok','Already right',n('ok')]].filter(t=>!t[0]||t[2]).map(([g,t,c])=>{
+  if(!n(show))show='';for(const q of queue)q.li.hidden=!inGroup(q,show);
+  $('tabs').replaceChildren(...[['','All',queue.length],['needs','Needs fixing',n('needs')],['fixed','Fixed',n('fixed')],['check','Please check',n('check')],['failed','Failed',n('failed')],['ok','Already right',n('ok')]].filter(t=>!t[0]||t[2]).map(([g,t,c])=>{
     const b=document.createElement('button'),i=document.createElement('i');b.textContent=t;i.textContent=c;b.append(i);b.ariaPressed=String(g===show);
     b.onclick=()=>{show=g;for(const q of queue)q.li.hidden=!inGroup(q,g);for(const x of $('tabs').children)x.ariaPressed=String(x===b)};return b}));
   $('tabs').hidden=false;
@@ -663,6 +681,7 @@ async function peek(){
     q.seen=true;
     try{
       const es=readZip(await q.file.arrayBuffer()),get=n=>es.find(e=>e.name===n);
+      q.intro=es.some(e=>isIntro(e.name));
       const p=all(parse(await text(get('META-INF/container.xml')),'container.xml'),'rootfile')[0].getAttribute('full-path'),o=parse(await text(get(p)),'package');
       q.title=(all(o,'title')[0]?.textContent||'').replace(/\s+/g,' ').trim();
       const items=all(o,'item'),id=all(o,'meta').find(m=>m.getAttribute('name')==='cover')?.getAttribute('content');
@@ -679,21 +698,27 @@ async function peek(){
   }
   peeking=false;
 }
-const buttons=()=>{const off=busy||!queue.length,none=!$('autoDir').checked&&!$('credits').checked;for(const i of ['toFiles','toZip','check'])$(i).disabled=off||none;$('clear').disabled=off;for(const i of ['pickFiles','pickFolder','autoDir','credits','copyAll'])$(i).disabled=busy;
-  for(const s of document.querySelectorAll('#list select'))s.disabled=busy;
-  const n=queue.length;$('hint').textContent=none?'Turn on at least one fix.':n?'Fixed books download one after the other. If the browser asks to download multiple files, choose Allow.':'Add books to begin.';
+const enabled=()=>$('autoDir').checked||$('credits').checked,pending=q=>q.state==='waiting'||q.state==='working';
+const buttons=()=>{
+  const n=queue.length,none=!enabled(),idle=n&&!none&&!$('copyAll').checked&&!queue.some(q=>q.flagged||pending(q));
+  for(const i of ['toFiles','toZip'])$(i).disabled=busy||!n||none||idle;
+  $('clear').disabled=busy;for(const i of ['pickFiles','pickFolder','autoDir','credits','copyAll'])$(i).disabled=busy;
+  for(const s of document.querySelectorAll('#list select,#list .fixes button'))s.disabled=busy;
+  $('hint').textContent=none?'Turn on at least one fix.':!n?'Add books to begin.':idle?'None of these books need fixing.':'Fixed books download one after the other. If the browser asks to download multiple files, choose Allow.';
   document.body.classList.toggle('busyish',!!n);$('empty').hidden=!!n;$('clear').hidden=!n;
-  if(!n)$('sum').textContent='What it puts right';else if(!reportText&&!busy)$('sum').textContent=n+(n===1?' book':' books')+' ready'};
+  if(!n)$('sum').textContent='What it puts right';else if(none)$('sum').textContent=n+(n===1?' book':' books')};
 const hide=()=>{for(const i of ['sub','bar','tabs','saveReport'])$(i).hidden=true;reportText='';show='';for(const q of queue)q.li.hidden=false};
 function add(files){
   if(busy)return;hide();
   const seen=new Set(queue.map(q=>q.key));
   for(const [f,path] of files){
     if(!/\.epub$/i.test(f.name))continue;
-    const key=[path||f.name,f.size,f.lastModified].join('|');if(seen.has(key))continue;seen.add(key);
-    const q={file:f,key,state:'waiting'};queue.push(q);$('list').append(row(q));
+    const key=[path||f.name,f.size,f.lastModified].join('|');
+    if(seen.has(key)){const old=queue.find(q=>q.key===key);if(old.state==='failed'){old.file=f;reset(old)}continue}
+    seen.add(key);
+    resort=true;const q={file:f,key,state:'waiting'};queue.push(q);$('list').append(row(q));
   }
-  buttons();peek();
+  buttons();peek();scan();
 }
 async function walk(h,path,out){
   if(h.isFile)out.push([await new Promise((y,n)=>h.file(y,n)),path+h.name]);
@@ -702,21 +727,73 @@ async function walk(h,path,out){
 const stamp=()=>{const d=new Date(),p=n=>String(n).padStart(2,'0');return `${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}.${p(d.getMinutes())}.${p(d.getSeconds())}`};
 function download(blob,name){const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),6e4)}
 
+/* ---------- Check books as they are added. Nothing is saved, and books can still be added meanwhile. ---------- */
+const settle=(q,r)=>{q.state=r.state;q.canForce=!!r.canForce;q.facts=r.info;q.info=r.info.filter(Boolean).join('. ');q.fixes=r.fixes;q.warn=r.warn};
+const failed=(q,e)=>{q.state='failed';q.facts=[];q.fixes=[];q.info='';q.warn=e.message||String(e)};
+/* A new version number makes a check that is already under way throw its result away. */
+const reset=(q,soft)=>{q.v=(q.v||0)+1;q.soft=soft;q.state='waiting';q.flagged=false;if(!soft){q.info=q.warn='';q.fixes=[];resort=true}row(q)};
+/* soft: a choice made on one book. Its row stays where it is, and stays filled in, while it is checked again. */
+let resort=true;
+function rescan(books,soft=false){
+  for(const q of books)reset(q,soft);
+  if(books.length&&!soft){reportText='';$('saveReport').hidden=$('sub').hidden=true}
+  if(!enabled()){show='';$('tabs').hidden=$('bar').hidden=true;for(const q of queue)q.li.hidden=false}
+  buttons();scan();
+}
+let scanning=null;
+const scan=()=>scanning??=(async()=>{
+  /* Let whoever called finish first, so that a whole batch counts as one. */
+  await null;
+  let did=false;
+  for(let q;enabled()&&(q=queue.find(q=>q.state==='waiting'));){
+    did=true;const v=q.v,n=queue.length,at=n-queue.filter(pending).length;
+    if(!q.soft){$('sum').textContent=`Checking ${at+1} of ${n}`;$('bar').value=at/n;$('bar').hidden=false}
+    q.state='working';row(q);
+    let r,err;
+    try{r=await fixEpub(await q.file.arrayBuffer(),{direction:$('autoDir').checked,credits:$('credits').checked,force:q.force||'',skip:[...q.skip||[]],apply:false})}catch(e){err=e}
+    if(q.v===v&&queue.includes(q)){if(err)failed(q,err);else{settle(q,r);q.flagged=r.state==='needs'}row(q)}
+    await new Promise(r=>setTimeout(r));
+  }
+  scanning=null;
+  if(did&&queue.length&&!queue.some(pending)){summary(false,'','',stamp(),resort);resort=false}
+  buttons();
+})();
+/* Heading, report and order of the list, from the state each book is in now. */
+function summary(apply,where='',fatal='',when=stamp(),sort=true){
+  const by=s=>queue.filter(q=>q.state===s),n=queue.length,c=by('fixed'),d=by('needs'),u=by('ok'),k=by('check'),m=[...c,...d].filter(warned).length,f=by('failed');
+  const head=apply?`${c.length} of ${n} books fixed`:`${d.length} of ${n} books need${d.length===1?'s':''} fixing`;
+  const tail=`${!apply&&c.length?c.length+' fixed, ':''}${u.length} already right, ${k.length+m} to check by hand, ${f.length} failed`;
+  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[...(q.fixes||[]).flatMap(x=>[x.tag+(x.skipped?' (kept as is, your choice)':'')+': '+x.text,x.quote&&'  Text on the credit page: '+x.quote,x.warn&&'  '+x.warn]),q.info,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
+  reportText=['FixMyEPUB report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec('NEEDS FIXING',d),...sec('FIXED',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
+  $('sum').textContent=head;$('sub').textContent=[tail+'.',fatal||where||(d.length&&!c.length?'Nothing has been saved yet.':'')].filter(Boolean).join(' ');
+  $('bar').hidden=true;$('sub').hidden=$('saveReport').hidden=false;
+  const rank={failed:0,check:1,needs:2,fixed:2,ok:3,waiting:4,working:4},on=document.activeElement;
+  if(sort)$('list').append(...[...queue].sort((a,b)=>rank[a.state]-rank[b.state]).map(q=>q.li));
+  if(on!==document.activeElement&&on.isConnected)on.focus({preventScroll:true});
+  tabs();
+}
+/* Save the books the check flagged. The others are left out, or saved as they are if asked. */
 async function run(mode){
   busy=true;buttons();
-  const apply=mode!=='check',when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply,direction:$('autoDir').checked,credits:$('credits').checked};
+  await scan();
+  const when=stamp(),label='Fixed EPUBs '+when,copyAll=$('copyAll').checked,opt={apply:true,direction:$('autoDir').checked,credits:$('credits').checked};
   let saved=0,zip=[],zipSize=0,part=1,fatal='';
-  const used=new Map(),n=queue.length;
+  const used=new Map(),todo=queue.filter(q=>q.flagged||copyAll&&/^(ok|check)$/.test(q.state)),n=todo.length;
   const flush=last=>{if(!zip.length)return;download(new Blob([writeZip(zip)],{type:'application/zip'}),label+(last&&part===1?'':' part '+part)+'.zip');part++;zip=[];zipSize=0};
-  show='';$('sub').hidden=$('tabs').hidden=true;$('bar').hidden=false;if(innerWidth<=900)$('sum').scrollIntoView({block:'start'});$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
-  for(const q of queue){q.state='waiting';q.info=q.warn='';q.fixes=[];q.canForce=false;row(q)}
+  show='';for(const q of queue)q.li.hidden=false;
+  $('sub').hidden=$('tabs').hidden=true;$('bar').hidden=false;if(innerWidth<=900)$('sum').scrollIntoView({block:'start'});$('bar').value=0;$('saveReport').hidden=true;$('sub').textContent='';
+  for(const q of todo)if(q.flagged){q.state='waiting';row(q)}
   try{
     let i=0;
-    for(const q of queue){
-      $('sum').textContent=`${apply?'Fixing':'Checking'} ${i+1} of ${n}`;q.state='working';row(q);
+    for(const q of todo){
+      $('sum').textContent=`${q.flagged?'Fixing':'Saving'} ${i+1} of ${n}`;
       try{
-        const r=await fixEpub(await q.file.arrayBuffer(),{...opt,force:q.force||''});
-        const data=r.blob||(apply&&copyAll?q.file:null);let sub='';
+        let data=q.file,sub='';
+        if(q.flagged){
+          q.state='working';row(q);
+          const r=await fixEpub(await q.file.arrayBuffer(),{...opt,force:q.force||'',skip:[...q.skip||[]]});
+          settle(q,r);data=r.blob||(copyAll?q.file:null);
+        }else await q.file.slice(0,1).arrayBuffer(); /* Fails here, with a message, if the file has moved or changed. */
         if(data){
           if(mode==='files'){
             /* Browsers drop downloads that start too close together. */
@@ -730,31 +807,18 @@ async function run(mode){
             Object.assign(e,{crc,size:data.size,csize:data.size,data});zip.push(e);zipSize+=data.size;
           }
         }
-        q.state=r.state;q.canForce=!!r.canForce;
-        q.info=[...r.info,...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].filter(Boolean).join('. ');
-        q.fixes=r.fixes;q.warn=r.warn;
-      }catch(e){q.state='failed';q.info='';q.warn=e.message||String(e)}
+        q.info=[...q.facts,...(sub?['Another book has this filename, so this one is in the subfolder “'+sub+'”']:[])].filter(Boolean).join('. ');
+      }catch(e){failed(q,e)}
       row(q);$('bar').value=++i/n;
       await new Promise(r=>setTimeout(r));
     }
   }catch(e){fatal='Stopped: '+(e.message||e)}
-  const by=s=>queue.filter(q=>q.state===s),c=by(apply?'fixed':'needs'),u=by('ok'),k=by('check'),m=c.filter(warned).length,f=by('failed');
-  const head=apply?`${c.length} of ${n} books fixed`:`${c.length} of ${n} books need${c.length===1?'s':''} fixing`;
-  const tail=`${u.length} already right, ${k.length+m} to check by hand, ${f.length} failed`;
-  const sec=(t,a)=>a.length?['',`${t} (${a.length})`,...a.flatMap(q=>['  '+q.file.name,...[...(q.fixes||[]).flatMap(x=>[x.tag+': '+x.text,x.quote&&'  Text on the credit page: '+x.quote,x.warn&&'  '+x.warn]),q.info,q.warn].filter(Boolean).map(s=>'      '+s)])]:[];
-  reportText=['FixMyEPUB report, '+when,'',head,tail,...(fatal?[fatal]:[]),...sec(apply?'FIXED':'NEEDS FIXING',c),...sec('PLEASE CHECK',k),...sec('FAILED',f),...sec('ALREADY RIGHT',u)].join('\r\n')+'\r\n';
-  let where='';
-  const rep=new Blob(['\uFEFF'+reportText],{type:'text/plain'});
-  if(!apply)where='Nothing was saved. Use one of the Fix buttons to save corrected copies.';
-  else if(mode==='files')where=saved?`${saved===1?'1 book was':saved+' books were'} sent to your downloads.`:'There was nothing to save.';
-  else{
-    if(zip.length){const e=newEntry('fixer-report.txt'),b=new Uint8Array(await rep.arrayBuffer());Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true);where='The ZIP is in your downloads, with a report inside.'}
-    else where='There was nothing to save.';
-  }
-  $('sum').textContent=head;$('sub').textContent=[tail+'.',fatal||where].join(' ');
-  $('bar').hidden=true;$('sub').hidden=$('saveReport').hidden=false;
-  const rank={failed:0,check:1,needs:2,fixed:2,ok:3,waiting:4};$('list').append(...[...queue].sort((a,b)=>rank[a.state]-rank[b.state]).map(q=>q.li));
-  busy=false;buttons();for(const q of queue)if(q.canForce)row(q);tabs(apply);
+  let where='There was nothing to save.';
+  if(mode==='files'){if(saved)where=`${saved===1?'1 book was':saved+' books were'} sent to your downloads.`}
+  else if(zip.length||part>1)where='The ZIP is in your downloads, with a report inside.';
+  summary(true,where,fatal,when);
+  if(zip.length){const e=newEntry('fixer-report.txt'),b=new TextEncoder().encode('\uFEFF'+reportText);Object.assign(e,{crc:crc32(b),size:b.length,data:b});zip.push(e);flush(true)}
+  busy=false;buttons();
 }
 $('pickFiles').onclick=()=>$('files').click();$('pickFolder').onclick=()=>$('folder').click();
 for(const i of ['files','folder'])$(i).onchange=e=>{add([...e.target.files].map(f=>[f,f.webkitRelativePath]));e.target.value=''};
@@ -771,9 +835,11 @@ addEventListener('drop',async e=>{
   add(out);
 });
 $('toFiles').onclick=()=>run('files');
-for(const i of ['autoDir','credits'])$(i).onchange=()=>buttons();
+$('autoDir').onchange=()=>rescan(queue);
+/* Only books with an intro.xhtml can have credit pages. */
+$('credits').onchange=()=>rescan(queue.filter(q=>q.intro!==false||!$('autoDir').checked||pending(q)));
+$('copyAll').onchange=()=>buttons();
 $('toZip').onclick=()=>run('zip');
-$('check').onclick=()=>run('check');
 $('clear').onclick=()=>{queue=[];$('list').replaceChildren();hide();buttons();scrollTo({top:0})};
 $('saveReport').onclick=()=>download(new Blob(['\uFEFF'+reportText],{type:'text/plain'}),'fixer-report.txt');
 addEventListener('beforeunload',e=>{if(busy)e.preventDefault()});

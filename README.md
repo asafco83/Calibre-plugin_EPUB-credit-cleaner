@@ -45,7 +45,7 @@ For the settings and a report of what was fixed, open **Preferences → Plugins*
 
 **[Open the web app](https://fixmyepub.web.app/)**
 
-- Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. **Check only** shows what is wrong without saving anything.
+- Add files or a whole folder. Fixed copies are saved with the same filenames, along with a report. Each book is checked as soon as you add it, and nothing is saved until you choose **Fix and download** or **Download as ZIP**. If a suggested fix is wrong for a book, cross it out with the **×** next to it.
 - Everything runs on your computer. Your books are not uploaded.
 - **Fix and download** saves each fixed book as a normal download, one after the other. The first time, your browser may ask to allow multiple downloads. You can also download them all as one ZIP.
 - Options: **Autofix direction** (on), **Remove credit pages and nav** (on), **Also save the books that needed no fixing** (off).
