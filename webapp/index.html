@@ -85,7 +85,9 @@ body.busyish header{position:sticky;top:calc(-1*var(--lift));z-index:5;padding-b
 main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:56px;padding-block:52px 90px;align-items:start}
 aside{position:sticky;top:24px}
 body.busyish main{padding-top:44px}
-body.busyish aside{top:calc(var(--stuck) + 12px);max-height:calc(100dvh - var(--stuck) - 12px);overflow-y:auto;scrollbar-width:thin;margin:-8px;padding:8px}
+/* --gap is where the settings already sit below the top (44px padding, less the 8px margin), so they stay still while the books scroll. Short windows need the room more. */
+html{--gap:36px}@media(max-height:790px){html{--gap:12px}}
+body.busyish aside{top:calc(var(--stuck) + var(--gap));max-height:calc(100dvh - var(--stuck) - var(--gap));overflow-y:auto;scrollbar-width:thin;margin:-8px;padding:8px}
 body.busyish .go{position:sticky;bottom:-8px;background:var(--bg);padding-block:10px;margin-top:12px}
 @media(max-height:880px){html{--lift:84px}}
 h2{font-size:26px;font-weight:700}
@@ -648,7 +650,7 @@ const hold=f=>{
   f();
   if(a&&a.isConnected&&!a.hidden){const d=a.getBoundingClientRect().top-t;if(d)scrollBy({top:d,behavior:'instant'})}
 };
-new ResizeObserver(()=>document.documentElement.style.setProperty('--head',document.querySelector('header').offsetHeight+'px')).observe(document.querySelector('header'));
+new ResizeObserver(()=>document.documentElement.style.setProperty('--head',document.querySelector('header').getBoundingClientRect().height+'px')).observe(document.querySelector('header'));
 const row=q=>{
   const li=q.li??=document.createElement('li'),held=li.contains(document.activeElement)&&document.activeElement.dataset.f;li.className=q.state+(warned(q)&&q.state==='fixed'?' warned':'');li.replaceChildren();
   const name=q.title||q.file.name.replace(/\.epub$/i,''),cover=el('div',q.cover?'':(name.match(/\p{L}|\d/u)||['?'])[0].toUpperCase(),'cover'),st=el('span',null,'st');
