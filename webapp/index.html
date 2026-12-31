@@ -84,7 +84,8 @@ body.busyish header{position:sticky;top:calc(-1*var(--lift));z-index:5;padding-b
 /* Desk: settings on one side, books on the other */
 main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:56px;padding-block:52px 90px;align-items:start}
 aside{position:sticky;top:24px}
-body.busyish main{padding-top:44px}
+/* The space at the end belongs to the book list. On main it would push the settings up at the end of the scroll. */
+body.busyish main{padding-block:44px 0}body.busyish main>section{padding-bottom:90px}
 /* --gap is where the settings already sit below the top (44px padding, less the 8px margin), so they stay still while the books scroll. Short windows need the room more. */
 html{--gap:36px}@media(max-height:790px){html{--gap:12px}}
 body.busyish aside{top:calc(var(--stuck) + var(--gap));max-height:calc(100dvh - var(--stuck) - var(--gap));overflow-y:auto;scrollbar-width:thin;margin:-8px;padding:8px}
